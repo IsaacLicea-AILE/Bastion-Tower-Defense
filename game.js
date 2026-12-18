@@ -69,7 +69,10 @@ const ENEMIES = {
   dragon: { icon: "🐉", singular: "dragón joven", label: "dragones jóvenes", boss: true, flying: true, fireproof: true, health: 880, speed: 0.95, reward: 70, livesCost: 2, color: "#db684c" },
   giant: { icon: "🪨", singular: "gigante", label: "gigantes", boss: true, health: 2250, speed: 0.7, armor: 0.25, reward: 70, livesCost: 2, color: "#a3ad80" },
   commander: { icon: "♛", boss: true, singular: "señor de la guerra", label: "señores de la guerra", health: 1200, speed: 0.93, armor: 0.62, reward: 70,
-    livesCost: 2, rallyRange: 1.65, rallyBonus: 0.23, color: "#e2ac57" },
+    livesCost: 2, color: "#e2ac57",
+    // Estandarte: cada cierto tiempo se detiene y lo alza (windup); al terminar, la escolta que esté a su alcance
+    // carga un 60 % más rápido durante unos segundos. El aviso da tiempo a frenarla o eliminarla.
+    rally: { range: 2.2, bonus: 0.6, windup: 1.6, duration: 4, first: 4, cooldown: 8 } },
 };
 
 function enemyCount(type, count) {
@@ -366,7 +369,12 @@ function endlessWave(index) {
   const third = Object.keys(level.routes).find(name => name !== "north" && name !== "south");
   if (third) groups.push({ path: third, enemy: side, count: groups[1].count, interval: 0.69, delay: 2 });
   if (theme === "Asedio" && index >= 6) groups.push({ path: flank, enemy: "sapper", count: Math.min(3, Math.floor(index / 6)), interval: 1.4, delay: 3 });
-  if ((index + 1) % 5 === 0) groups.push({ path: flank, enemy: ["commander", "dragon", "giant"][Math.floor(index / 5) % 3], count: 1, interval: 1, delay: 8 });
+  if ((index + 1) % 5 === 0) {
+    const boss = ["commander", "dragon", "giant"][Math.floor(index / 5) % 3];
+    groups.push({ path: flank, enemy: boss, count: 1, interval: 1, delay: 8 });
+    // La escolta del Señor de la Guerra sale justo tras él: soldados con escudo que lo alcanzan y marchan a su lado.
+    if (boss === "commander") groups.push({ path: flank, enemy: "guard", count: 4 + Math.min(6, Math.floor(index / 10)), interval: 0.45, delay: 8.6 });
+  }
   const wave = prepareWave(groups, main, level.routeNames);
   wave.lineup = theme + " · " + wave.lineup;
   wave.family = ["wolves", "shields", "air", "siege"][themeIndex]; // Para la música y las señales de sonido.
@@ -937,7 +945,36 @@ function update(seconds) {
       if (tower.disabledTime === 0) gameAudio.play("recover", { x: tower.x });
     }
   }
-  const commanders = state.enemies.filter(enemy => ENEMIES[enemy.type].rallyRange);
+  // Estandarte del Señor de la Guerra: marcha → alza el estandarte (aviso, se detiene) → carga de la escolta.
+  for (const leader of state.enemies) {
+    const rally = ENEMIES[leader.type].rally;
+    if (!rally || leader.health <= 0) continue;
+    const escort = () => state.enemies.filter(ally => ally !== leader && ally.health > 0 && !ENEMIES[ally.type].boss &&
+      Math.hypot(ally.x - leader.x, ally.y - leader.y) <= rally.range);
+    if (leader.rallyPhase === "raise") {
+      leader.rallyTime += seconds;
+      if (leader.rallyTime >= rally.windup) {
+        const charged = escort();
+        for (const ally of charged) { ally.chargeTime = rally.duration; ally.chargeBonus = rally.bonus; }
+        leader.rallyPhase = "charge";
+        leader.rallyTime = 0;
+        gameAudio.play("charge", { x: leader.x });
+        ui.message.textContent = charged.length ? `¡La escolta carga! ${charged.length} ${charged.length === 1 ? "enemigo acelera" : "enemigos aceleran"} durante ${rally.duration} s.`
+          : "El estandarte cae en vacío: no quedaba escolta a su alcance.";
+      }
+    } else if (leader.rallyPhase === "charge") {
+      leader.rallyTime += seconds;
+      if (leader.rallyTime >= rally.duration) { leader.rallyPhase = null; leader.rallyClock = 0; }
+    } else {
+      leader.rallyClock = (leader.rallyClock ?? rally.cooldown - rally.first) + seconds;
+      if (leader.rallyClock >= rally.cooldown && escort().length) {
+        leader.rallyPhase = "raise";
+        leader.rallyTime = 0;
+        gameAudio.play("rally", { x: leader.x });
+        ui.message.textContent = "El Señor de la Guerra alza el estandarte: su escolta está a punto de cargar.";
+      }
+    }
+  }
   const bells = Array.from(state.towers.values()).filter(tower => TOWERS[tower.type].slow && !tower.disabledTime);
   for (const bell of bells) {
     bell.focus = pickTarget(bell, TOWERS.bell);
@@ -963,9 +1000,9 @@ function update(seconds) {
         }
       }
     }
-    const leader = commanders.find(unit => unit !== enemy && unit.route === enemy.route &&
-      Math.abs(unit.distance - enemy.distance) <= ENEMIES[unit.type].rallyRange);
-    const rally = leader ? 1 + ENEMIES[leader.type].rallyBonus : 1;
+    let rally = 1;
+    if (enemy.chargeTime > 0) { rally += enemy.chargeBonus; enemy.chargeTime = Math.max(0, enemy.chargeTime - seconds); }
+    if (enemy.rallyPhase === "raise") rally = 0; // Plantado mientras alza el estandarte.
     let slow = 0;
     for (const bell of bells) {
       if (Math.hypot(enemy.x - bell.x, enemy.y - bell.y) <= towerRange(bell.type, bell.rank, bell.branch)) {

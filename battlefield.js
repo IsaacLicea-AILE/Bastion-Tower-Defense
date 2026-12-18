@@ -762,6 +762,11 @@ const battlefield = (() => {
       const flicker = 0.5 + 0.5 * Math.sin(now() * 14 + unit.distance * 9);
       disc(ctx, 0, 0, (0.25 + 0.03 * flicker) * big, `rgba(255, 120, 30, ${(0.25 + 0.2 * flicker).toFixed(2)})`, null);
     }
+    if (stats.rally) rallyRing(ctx, unit, stats.rally);
+    if (unit.chargeTime > 0) { // Escolta en plena carga: resplandor dorado bajo los pies.
+      const pulse = 0.5 + 0.5 * Math.sin(now() * 16);
+      disc(ctx, 0, 0.02, (0.26 + 0.03 * pulse) * big, `rgba(255, 205, 90, ${(0.3 + 0.2 * pulse).toFixed(2)})`, "#ffd76a", 0.02);
+    }
     ctx.save();
     if (stats.flying) ctx.translate(0, -0.08);
     const art = ENEMY_ART[unit.type] ?? ENEMY_ART.raider;
@@ -771,8 +776,86 @@ const battlefield = (() => {
     art(ctx, unit, (unit.distance ?? 0) * 9);
     ctx.restore();
     if (unit.flash > 0) disc(ctx, 0, 0, 0.24 * big, `rgba(255, 255, 255, ${Math.min(0.7, unit.flash * 6).toFixed(2)})`, null);
+    if (unit.chargeTime > 0) { // Galones de velocidad detrás del que carga.
+      ctx.save();
+      ctx.rotate(angle);
+      const slide = (now() * 2.4) % 1;
+      for (let i = 0; i < 3; i++) {
+        const x = -0.2 - (i + slide) * 0.09;
+        ctx.globalAlpha = Math.max(0, 0.9 - (i + slide) * 0.3);
+        poly(ctx, [x, -0.09, x + 0.07, 0, x, 0.09, x + 0.03, 0], "#ffd76a", null);
+      }
+      ctx.restore();
+    }
+    if (stats.rally) { ctx.save(); ctx.scale(1.3, 1.3); standard(ctx, unit, stats.rally); ctx.restore(); }
     ctx.restore();
     if (bar) healthBar(ctx, unit, stats);
+  }
+
+  // Cuánto está alzado el estandarte: 0 en marcha, sube durante el aviso y se mantiene en alto durante la carga.
+  function rallyLift(unit, rally) {
+    if (unit.rallyPhase === "raise") return Math.min(1, unit.rallyTime / (rally.windup * 0.55));
+    if (unit.rallyPhase === "charge") return Math.max(0, 1 - Math.max(0, unit.rallyTime - (rally.duration - 0.5)) / 0.5);
+    return 0;
+  }
+
+  // Aviso en el suelo: el alcance del estandarte se marca y un anillo se cierra sobre él hasta el momento de la carga.
+  function rallyRing(ctx, unit, rally) {
+    if (unit.rallyPhase === "raise") {
+      const t = Math.min(1, unit.rallyTime / rally.windup);
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 196, 70, ${(0.06 + 0.16 * t).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(0, 0, rally.range, 0, Math.PI * 2); ctx.fill();
+      ctx.setLineDash([0.16, 0.1]);
+      ctx.lineDashOffset = -now() * 0.6;
+      ctx.strokeStyle = `rgba(255, 214, 110, ${(0.55 + 0.4 * t).toFixed(2)})`;
+      ctx.lineWidth = 0.045;
+      ctx.beginPath(); ctx.arc(0, 0, rally.range, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = `rgba(255, 244, 200, ${(0.9 * t).toFixed(2)})`;
+      ctx.lineWidth = 0.03;
+      ctx.beginPath(); ctx.arc(0, 0, rally.range * (1.5 - 0.5 * t), 0, Math.PI * 2); ctx.stroke(); // Cuenta atrás.
+      ctx.restore();
+    } else if (unit.rallyPhase === "charge" && unit.rallyTime < 0.45) {
+      const t = unit.rallyTime / 0.45;
+      ctx.strokeStyle = `rgba(255, 230, 150, ${(0.9 * (1 - t)).toFixed(2)})`;
+      ctx.lineWidth = 0.09 * (1 - t) + 0.02;
+      ctx.beginPath(); ctx.arc(0, 0, rally.range * (1 + 0.35 * t), 0, Math.PI * 2); ctx.stroke(); // Onda de la orden.
+    }
+  }
+
+  // Estandarte del Señor de la Guerra: siempre vertical. En marcha va bajo; al dar la orden sube y ondea con fuerza.
+  function standard(ctx, unit, rally) {
+    const lift = rallyLift(unit, rally);
+    const raising = unit.rallyPhase === "raise";
+    const t = now();
+    const top = -0.52 - 0.42 * lift;
+    const sway = Math.sin(t * (raising ? 13 : 4)) * (raising ? 0.02 : 0.008);
+    const x = 0.2 + sway;
+    line(ctx, x, 0.12, x, top, "#3a2a18", 0.055);
+    line(ctx, x, 0.12, x, top, C.woodLight, 0.03);
+    disc(ctx, x, top - 0.02, 0.035, C.gold, OUT, 0.014);
+    const length = 0.3 + 0.2 * lift, height = 0.2 + 0.1 * lift;
+    const speed = raising ? 11 : unit.rallyPhase === "charge" ? 14 : 5;
+    const wave = k => Math.sin(t * speed + k * 2.2) * (0.015 + 0.03 * lift);
+    // El paño ondea hacia atrás (a la izquierda del asta), con dos picos al final.
+    shape(ctx, lift > 0.05 ? "#d2352b" : "#a92f2a", () => {
+      ctx.moveTo(x, top + 0.02);
+      ctx.quadraticCurveTo(x - length * 0.5, top + 0.02 + wave(0), x - length, top + 0.03 + wave(1));
+      ctx.lineTo(x - length * 0.78, top + 0.02 + height * 0.5 + wave(2));
+      ctx.lineTo(x - length, top + 0.02 + height + wave(3));
+      ctx.quadraticCurveTo(x - length * 0.5, top + height + wave(2), x, top + 0.02 + height);
+      ctx.closePath();
+    }, OUT, 0.018);
+    disc(ctx, x - length * 0.38, top + 0.02 + height * 0.5 + wave(1) * 0.6, 0.045 + 0.02 * lift, C.gold, OUT, 0.012);
+    if (lift > 0.05) { // Destellos alrededor del remate mientras está en alto.
+      ctx.strokeStyle = `rgba(255, 240, 180, ${(0.9 * lift).toFixed(2)})`;
+      ctx.lineWidth = 0.022;
+      for (let i = 0; i < 6; i++) {
+        const a = t * 2 + i * Math.PI / 3, r0 = 0.07, r1 = 0.12 + 0.03 * Math.sin(t * 9 + i);
+        ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, top - 0.02 + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, top - 0.02 + Math.sin(a) * r1); ctx.stroke();
+      }
+    }
   }
 
   // Barra de vida: borde oscuro, fondo rojo apagado para la vida perdida y color según lo que queda.

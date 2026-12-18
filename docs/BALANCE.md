@@ -55,6 +55,10 @@ Cada jefe derrotado da una bendición acumulable (`BLESSING` en `game.js`): cata
 
 Desde la oleada 31 el oro por baja se multiplica por `1 + 0,05 × (oleada − 30)` (`LATE_GOLD`). Se añadió a petición del usuario porque el oro no escalaba mientras la vida enemiga sí. Con el mapa lleno de torres de nivel 4 la defensa caía entre las oleadas 45 y 90 según la mezcla y el uso de la Ira (medido antes de este cambio); falta medir el efecto con partidas reales.
 
+## Estandarte del Señor de la Guerra
+
+Parámetros en `ENEMIES.commander.rally`: alcance 2,2 casillas, +60 % de velocidad, 1,6 s de aviso (el jefe no avanza), 4 s de carga, primer estandarte a los 4 s de entrar y 8 s entre el fin de una carga y el siguiente aviso. Sustituye al aura fija de +23 %. La carga se aplica a los enemigos que no son jefes dentro del alcance en el instante en que termina el aviso, y se multiplica con la lentitud de los campanarios. La escolta son `4 + min(6, ⌊índice / 10⌋)` soldados con escudo. Con el bot mixto el resultado no cambia de forma apreciable (oleadas 42 y 44 con las semillas 42 y 17; antes 44 y 40).
+
 ## Ira del Rey y récord
 
 Desde la oleada 20, y una vez por oleada: aniquila a los enemigos del tablero con la mitad de vida o menos, quita la mitad de la vida actual al resto y hace que los que aún no han salido aparezcan con la mitad, jefes incluidos. La vida máxima no cambia (la barra muestra la pérdida) y los monjes no curan por encima de lo que dejó la Ira. Coste: `200 × 1,04 ^ (oleada − 20)` redondeado (200 en la 20, 208 en la 21, 296 en la 30, 360 en la 35, 438 en la 40). Antes era `400 × 1,1 ^ (oleada − 20)` (unos 1670 en la 35); se abarató a petición del usuario porque resultaba inalcanzable. Los parámetros están en `WRATH` en `game.js`.

@@ -816,6 +816,25 @@ const gameAudio = (() => {
   const CUES = {
     // Entra la bandada: ráfaga colectiva de alas repartida por el campo y un graznido de avanzadilla.
     flock(at, S) { trace("flock"); for (let i = 0; i < 14; i++) flap(at + i * rand(0.025, 0.05), S.fork(rand(0, 12)), 0.07); caw(at + 0.22, S, 0.07, 0); },
+    // El Señor de la Guerra alza el estandarte: asta que se planta, paño que restalla, su orden y dos notas de cuerno que suben.
+    rally(at, S) {
+      trace("rally");
+      S.thud(at, { freq: 76, decay: 0.16, level: 0.2, click: 0.5 });
+      S.clack(at, 0.09, 360, 5, 0.04);
+      for (let i = 0; i < 4; i++) S.hiss({ at: at + 0.12 + i * 0.09, attack: 0.008, decay: 0.07, level: 0.09 - i * 0.012, type: "lowpass", from: 900, to: 320 });
+      S.voiced(at + 0.2, { freq: 96, decay: 0.2, level: 0.1, formants: [520, 900], fall: 0.97 });
+      S.voiced(at + 0.44, { freq: 104, decay: 0.3, level: 0.11, formants: [680, 1150], fall: 0.97 });
+      horn(at + 0.55, 45, 0.3, 0.13, S.out, S.priority, S.trim);
+      horn(at + 0.88, 52, 0.55, 0.15, S.out, S.priority, S.trim);
+    },
+    // La escolta carga: golpe de tambor, grito conjunto y pies que arrancan.
+    charge(at, S) {
+      trace("charge");
+      S.thud(at, { freq: 62, decay: 0.3, level: 0.26, click: 0.3 });
+      for (let i = 0; i < 5; i++) S.fork(rand(2, 10)).voiced(at + rand(0, 0.07), { freq: rand(120, 155), decay: 0.2, level: 0.05, formants: [700, 1150], fall: 0.96 });
+      S.hiss({ at: at + 0.05, attack: 0.08, decay: 0.5, level: 0.07, type: "lowpass", from: 1100, to: 380 });
+      for (let i = 0; i < 6; i++) S.thud(at + 0.1 + i * 0.07, { freq: 90, decay: 0.05, level: 0.07, click: 0.2 });
+    },
     select(at, S) { S.clack(at, 0.035, 1900, 8, 0.012); },
     // Dos golpes de mazo y una clavija que asienta.
     build(at, S) { for (const delay of [0, 0.13]) { S.clack(at + delay, 0.13, 760, 6, 0.035); S.thud(at + delay, { freq: 100, decay: 0.07, level: 0.09, click: 0 }); } S.clack(at + 0.27, 0.07, 1500, 10, 0.016); },
@@ -898,7 +917,7 @@ const gameAudio = (() => {
       viola(t + 3.9, 57, 0.6, 0.035, musicBus, { attack: 0.5, release: 4.4, pan: 0 });
     },
   };
-  const CUE_PRIORITY = { flock: 4, escape: 0, boss: 0, bossDown: 0, wrath: 1, heal: 1, disable: 1, recover: 1, blessing: 1 };
+  const CUE_PRIORITY = { rally: 0, charge: 0, flock: 4, escape: 0, boss: 0, bossDown: 0, wrath: 1, heal: 1, disable: 1, recover: 1, blessing: 1 };
   const CUE_GAP = { flock: 4, escape: 0.5, heal: 2.6, disable: 0.25, recover: 0.2, select: 0.05 };
 
   // Volumen relativo de cada sonido, ajustado midiendo la salida para respetar la prioridad de la mezcla.
@@ -907,7 +926,7 @@ const gameAudio = (() => {
     impact: { watch: 0.95, catapult: 1.71, ballista: 1.57, cannon: 1.1, oil: 1.93, trebuchet: 1.31, harpoon: 1.31 },
     death: { raider: 6.67, guard: 1.25, wolf: 3.32, rider: 2.36, crow: 4.14, monk: 8.38, sapper: 1.96, ram: 1.39 },
     boss: { commander: 1.38, dragon: 1.56, giant: 0.97 },
-    cue: { flock: 2.2, select: 0.85, build: 0.92, move: 1.21, upgrade: 1.1, sell: 1.08, wave: 2.03, reinforce: 1.34, heal: 6.5, disable: 1.58, recover: 1.0, escape: 1.63, wrath: 1.65, blessing: 0.54, bossDown: 1.59 },
+    cue: { rally: 1.5, charge: 1.5, flock: 2.2, select: 0.85, build: 0.92, move: 1.21, upgrade: 1.1, sell: 1.08, wave: 2.03, reinforce: 1.34, heal: 6.5, disable: 1.58, recover: 1.0, escape: 1.63, wrath: 1.65, blessing: 0.54, bossDown: 1.59 },
     field: 1,
     ambience: 6,
   };

@@ -319,6 +319,52 @@ test('tres mapas con partida y récord propios, tercer paso e intercambio de tor
   expect(out.back).toBe(2);
 });
 
+test('el Señor de la Guerra alza el estandarte, se detiene y después su escolta carga', () => {
+  const sim = createSimulation();
+  const r = JSON.parse(sim.run(`(() => {
+    loadLevel("valle"); // Camino largo: nadie llega al portón durante la prueba.
+    const rally = ENEMIES.commander.rally, route = level.routes.north, out = {};
+    const setup = withEscort => {
+      state.phase = "running"; state.spawned = 0; state.waveTime = -999; state.health = 7;
+      const leader = { type: "commander", route, distance: 2, health: 1e9, maxHealth: 1e9, ...positionAt(route, 2) };
+      const ally = { type: "raider", route, distance: 0.4, health: 1e9, maxHealth: 1e9, ...positionAt(route, 0.4) };
+      state.enemies = withEscort ? [leader, ally] : [leader];
+      return [leader, ally];
+    };
+    const run = seconds => { for (let i = 0; i < Math.round(seconds * 60); i++) update(1 / 60); };
+    const speed = (unit, seconds) => { const from = unit.distance; run(seconds); return (unit.distance - from) / seconds; };
+
+    let [leader, ally] = setup(true);
+    out.base = speed(ally, 1);
+    run(rally.first - 1 - 0.1);
+    out.before = leader.rallyPhase ?? null;
+    run(0.2);
+    out.raise = leader.rallyPhase;
+    out.leaderStopped = speed(leader, 1) === 0;
+    out.notYet = !(ally.chargeTime > 0);
+    run(rally.windup - 1 + 0.05);
+    out.charge = leader.rallyPhase;
+    out.boost = speed(ally, 1) / out.base;
+    out.leaderWalks = speed(leader, 0.5) > 0;
+    run(rally.duration - 1.5 + 0.1);
+    out.after = [leader.rallyPhase ?? null, ally.chargeTime, +(speed(ally, 1) / out.base).toFixed(2)];
+
+    [leader] = setup(false);
+    run(rally.first + rally.windup + 1);
+    out.alone = leader.rallyPhase ?? null;
+    return JSON.stringify(out);
+  })()`));
+  expect(r.before).toBe(null);
+  expect(r.raise).toBe('raise');
+  expect(r.leaderStopped).toBe(true);
+  expect(r.notYet).toBe(true);
+  expect(r.charge).toBe('charge');
+  expect(r.boost).toBeCloseTo(1.6, 1);
+  expect(r.leaderWalks).toBe(true);
+  expect(r.after).toEqual([null, 0, 1]);
+  expect(r.alone).toBe(null);
+});
+
 test('bendiciones nuevas y oro extra desde la oleada 31', () => {
   const sim = createSimulation();
   const r = sim.run(`(() => {

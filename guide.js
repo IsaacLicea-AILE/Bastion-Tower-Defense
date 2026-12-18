@@ -78,10 +78,10 @@ const guide = (() => {
     },
     commander: {
       name: "Señor de la guerra (jefe)",
-      traits: "Armadura del 62 % y acelera un 23 % a los aliados cercanos. Cuesta 2 de integridad si llega.",
+      traits: "Armadura del 62 %. Cada cierto tiempo se detiene y alza el estandarte; un instante después, la escolta que tenga cerca carga un 60 % más rápido durante 4 s. Cuesta 2 de integridad si llega.",
       best: ["ballista", "cannon", "oil"],
       worst: ["watch", "catapult"],
-      tip: "Solo las torres que perforan armadura le hacen daño de verdad. Matarlo pronto frena a toda su escolta.",
+      tip: "Cuando veas el estandarte en alto y el anillo dorado, tienes poco más de un segundo: frena a la escolta con un campanario o elimínala antes de que cargue. A él solo le hacen daño de verdad las torres que perforan armadura.",
     },
   };
 

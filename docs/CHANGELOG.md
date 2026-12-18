@@ -1,5 +1,11 @@
 # Cambios
 
+## El Señor de la Guerra alza el estandarte
+
+- El jefe ya no acelera a quien tenga cerca todo el tiempo. Ahora, unos 4 s después de entrar y luego cada 8 s, **se detiene y alza el estandarte** durante 1,6 s: un anillo dorado marca su alcance y otro se cierra sobre él como cuenta atrás, con un toque de cuerno. Al terminar, **la escolta que esté dentro del anillo carga un 60 % más rápido durante 4 s** (brillo dorado y galones de velocidad).
+- El aviso da tiempo a reaccionar: frenar la escolta con un campanario, eliminarla o empujarla fuera del anillo. Si no queda nadie a su alcance, no alza el estandarte.
+- Ahora trae **escolta propia**: de 4 a 10 soldados con escudo que salen justo tras él. Antes su tropa se le adelantaba y casi nunca aprovechaba el efecto.
+- El panel avisa del estandarte y de la carga, y la guía (tecla G) explica cómo responder.
 ## Cobertura al construir o mover
 
 La vista previa recorta los caminos terrestres y las rutas de vuelo al alcance efectivo de cada torre. Al mover una torre conserva su nivel, especialización y bonificaciones, incluso si se arrastra sobre otra para intercambiarlas.
