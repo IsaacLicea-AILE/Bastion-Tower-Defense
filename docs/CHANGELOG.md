@@ -8,6 +8,8 @@
   - **Tres pasos de la cumbre (difícil):** tres entradas y caminos cortos; por el tercer paso entra un grupo extra de enemigos. Se empieza con 300 de oro.
 - Cada mapa tiene su propia partida guardada y su propio récord. El botón **Cambiar de mapa** vuelve al selector sin perder el progreso. La partida y el récord anteriores siguen en Paso del castillo.
 - **Castillo nuevo:** el portón ahora es un castillo con dos torreones de tejado rojo, muralla almenada, torre del homenaje con estandarte y portón con rastrillo.
+- **El rey:** está de pie frente al castillo, respira, parpadea y mueve la capa. Durante la oleada levanta el cetro; al ganar cada oleada salta con los brazos en alto entre confeti y suena una fanfarria corta; si la base cae, baja los brazos.
+- **Agua animada:** las ondas se desplazan y los destellos parpadean. Con «Efectos: reducidos» el agua y el rey quedan quietos.
 - **Agua nueva:** las casillas de agua vecinas se funden en estanques azules con orilla de arena, ondas, destellos, nenúfares y juncos.
 - **Intercambiar torres:** durante la preparación, arrastra una torre sobre otra para intercambiarlas sin coste. Antes solo se podía mover a una casilla libre.
 

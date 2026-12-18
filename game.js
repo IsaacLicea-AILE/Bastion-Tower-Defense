@@ -151,6 +151,8 @@ let endlessBest = readRecord();
 // Si se cierra a mitad de una oleada, al continuar se vuelve al inicio de esa oleada.
 let pendingSave = null;
 let autosave = false;
+let kingCheerStart = -Infinity; // Momento en que el rey empezó a celebrar la última oleada ganada.
+const KING_CHEER_MS = 2600;
 let checkpoint = null; // Estado al inicio de la oleada en curso: se vuelve a él tras perder.
 
 function readSave(id = level.id) {
@@ -1016,6 +1018,8 @@ function update(seconds) {
     state.spawned = 0;
     state.waveTime = 0;
     state.wrath = false;
+    kingCheerStart = performance.now();
+    gameAudio.play("won");
     const unlock = Object.keys(TOWERS).find(type => UNLOCK_WAVE[type] === state.waveIndex + 1);
     ui.message.textContent = unlock ? `Nueva torre disponible · ${TOWERS[unlock].name}`
       : state.waveIndex + 1 === WRATH.from ? "Poder desbloqueado · Ira del Rey: reduce a la mitad la vida de toda la oleada."
@@ -1139,6 +1143,8 @@ function draw() {
   ctx.drawImage(terrain, 0, 0);
   ctx.save();
   ctx.scale(cell, cell);
+  const clock = performance.now() / 1000;
+  battlefield.water(ctx, level.blocked, fx.reduced ? 0 : clock);
   const rangeSite = towerDrag?.active ? (towerDrag.target ?? selectedTower) :
     preview !== null && !siteButtons[preview].disabled ? preview : selectedTower;
   if (rangeSite !== null) {
@@ -1155,6 +1161,11 @@ function draw() {
 
   const base = level.base;
   battlefield.gate(ctx, base.x, base.y);
+  {
+    const cheer = (performance.now() - kingCheerStart) / KING_CHEER_MS;
+    const mood = state.phase === "lost" ? "lost" : cheer >= 0 && cheer < 1 ? "cheer" : state.phase === "running" ? "battle" : "idle";
+    battlefield.king(ctx, base.x - 0.72, base.y + 0.2, fx.reduced ? 0 : clock, mood, Math.min(1, Math.max(0, cheer)));
+  }
   for (const tower of state.towers.values()) battlefield.tower(ctx, tower);
   // Orden: efectos de suelo, enemigos encima, luego proyectiles y números, y al final las barras de vida.
   fx.draw(ctx, "ground");
@@ -1202,6 +1213,7 @@ function mapCard(item) {
       Object.values(item.routes).map(route => route.points), item.theme, item.blocked);
     pen.save();
     pen.scale(thumb.width / RULES.columns, thumb.width / RULES.columns);
+    battlefield.water(pen, item.blocked, 0);
     battlefield.gate(pen, item.base.x, item.base.y);
     pen.restore();
   }

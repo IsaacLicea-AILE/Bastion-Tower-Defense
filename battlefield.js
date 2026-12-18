@@ -120,21 +120,6 @@ const battlefield = (() => {
       // Zona profunda y reflejo del cielo.
       ctx.fillStyle = "#163f6340";
       ctx.beginPath(); ctx.ellipse(column - 0.45, row - 0.42, 0.3, 0.2, 0.3, 0, Math.PI * 2); ctx.fill();
-      // Ondas: pequeños arcos claros.
-      for (let i = 0; i < 4; i++) {
-        const x = column - 0.86 + ((seed * (i + 3) * 7) % 62) / 100;
-        const y = row - 0.84 + ((seed * (i + 5) * 11) % 66) / 100;
-        const w = 0.09 + ((seed + i * 13) % 7) / 100;
-        ctx.strokeStyle = i % 2 ? "#d9f3ff8c" : "#a9dcf070";
-        ctx.lineWidth = 0.022;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.quadraticCurveTo(x + w / 2, y - 0.045, x + w, y);
-        ctx.quadraticCurveTo(x + w * 1.5, y + 0.045, x + w * 2, y);
-        ctx.stroke();
-      }
-      // Destellos.
-      for (let i = 0; i < 2; i++) circle(ctx, column - 0.8 + ((seed * (i + 2) * 13) % 60) / 100, row - 0.8 + ((seed * (i + 4) * 5) % 60) / 100, 0.014, "#ffffffb0");
       // Nenúfar con flor en algunas casillas.
       if (seed % 3 === 0) {
         const x = column - 0.7 + (seed % 40) / 100, y = row - 0.3 - (seed % 30) / 100;
@@ -157,6 +142,121 @@ const battlefield = (() => {
         }
       }
     }
+  }
+
+  // Ondas y destellos animados sobre el agua; se dibujan en cada fotograma encima del terreno.
+  function water(ctx, blocked, time = 0) {
+    ctx.save();
+    ctx.lineCap = "round";
+    for (const [column, row] of blocked) {
+      const seed = column * 31 + row * 17;
+      for (let i = 0; i < 4; i++) {
+        // Cada onda deriva despacio hacia la derecha, sube y baja, y se desvanece al entrar y salir.
+        const speed = 0.05 + ((seed + i * 7) % 5) / 100;
+        const travel = (((seed * (i + 3) * 7) % 100) / 100 + time * speed) % 1;
+        const x = column - 0.93 + travel * 0.58; // La onda nunca sale de su casilla (sin recorte, que es caro).
+        const y = row - 0.84 + ((seed * (i + 5) * 11) % 66) / 100 + Math.sin(time * 0.9 + seed + i * 1.7) * 0.018;
+        const w = 0.09 + ((seed + i * 13) % 7) / 100;
+        const fade = Math.sin(travel * Math.PI);
+        ctx.strokeStyle = `rgba(${i % 2 ? "217, 243, 255" : "169, 220, 240"}, ${(0.6 * fade).toFixed(3)})`;
+        ctx.lineWidth = 0.022;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + w / 2, y - 0.045, x + w, y);
+        ctx.quadraticCurveTo(x + w * 1.5, y + 0.045, x + w * 2, y);
+        ctx.stroke();
+      }
+      // Destellos del sol que parpadean.
+      for (let i = 0; i < 3; i++) {
+        const twinkle = Math.max(0, Math.sin(time * (1.3 + i * 0.4) + seed * (i + 1)));
+        if (twinkle < 0.05) continue;
+        const x = column - 0.82 + ((seed * (i + 2) * 13) % 64) / 100, y = row - 0.82 + ((seed * (i + 4) * 5) % 64) / 100;
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.85 * twinkle).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(x, y, 0.012 + 0.01 * twinkle, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // El rey, de pie junto al castillo. mood: "idle", "battle" (atento), "cheer" (celebra) o "lost" (abatido).
+  // cheer va de 0 a 1 a lo largo de la celebración.
+  function king(ctx, x, y, time = 0, mood = "idle", cheer = 0) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(0.9, 0.9);
+    const celebrating = mood === "cheer";
+    const jump = celebrating ? Math.abs(Math.sin(cheer * Math.PI * 5)) * 0.16 * (1 - cheer * 0.4) : 0;
+    const breathe = Math.sin(time * 2.2) * 0.008;
+    const sway = Math.sin(time * 1.6) * 0.03;
+    const lost = mood === "lost";
+    // Confeti durante la celebración.
+    if (celebrating) {
+      const colors = ["#f2c14e", "#c2443a", "#4f9a52", "#3f8fb3", "#f6d7e6"];
+      for (let i = 0; i < 16; i++) {
+        const angle = -Math.PI / 2 + (i - 7.5) * 0.19;
+        const speed = 0.9 + (i % 4) * 0.22;
+        const px = Math.cos(angle) * speed * cheer * 0.9;
+        const py = -0.45 + Math.sin(angle) * speed * cheer * 0.9 + 1.5 * cheer * cheer;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(cheer * 9 + i);
+        ctx.globalAlpha = Math.max(0, 1 - cheer * 1.05);
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.fillRect(-0.03, -0.018, 0.06, 0.036);
+        ctx.restore();
+      }
+    }
+    ctx.fillStyle = "#0b100e70";
+    ctx.beginPath(); ctx.ellipse(0, 0.3, 0.2 - jump * 0.3, 0.05, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(0, -jump + (lost ? 0.05 : 0));
+    // Capa.
+    shape(ctx, "#a8322c", () => { ctx.moveTo(-0.15, -0.14); ctx.quadraticCurveTo(-0.27 + sway, 0.1, -0.22 + sway * 1.5, 0.3); ctx.lineTo(0.22 + sway * 1.5, 0.3); ctx.quadraticCurveTo(0.27 + sway, 0.1, 0.15, -0.14); ctx.closePath(); }, OUT, 0.022);
+    // Piernas y botas.
+    box(ctx, -0.085, 0.16, 0.07, 0.13, "#3a2f2a", OUT, 0.016);
+    box(ctx, 0.015, 0.16, 0.07, 0.13, "#3a2f2a", OUT, 0.016);
+    // Túnica con cinturón y ribete de armiño.
+    shape(ctx, "#3b4fa0", () => { ctx.moveTo(-0.13, -0.15 + breathe); ctx.lineTo(0.13, -0.15 + breathe); ctx.lineTo(0.15, 0.2); ctx.lineTo(-0.15, 0.2); ctx.closePath(); }, OUT, 0.022);
+    box(ctx, -0.15, 0.17, 0.3, 0.045, "#f4efe2", OUT, 0.012);
+    box(ctx, -0.14, 0.02, 0.28, 0.035, "#d9b45a", OUT, 0.012);
+    box(ctx, -0.16, -0.17 + breathe, 0.32, 0.055, "#f4efe2", OUT, 0.012);
+    for (const dot of [-0.1, 0, 0.1]) disc(ctx, dot, -0.142 + breathe, 0.01, "#1b1714", null);
+    // Brazos: en reposo sostiene el cetro; al celebrar los levanta; abatido, caen.
+    // Ángulo del brazo: 0 cuelga, valores negativos lo levantan hacia fuera (−π apunta al cielo).
+    const wave = Math.sin(cheer * Math.PI * 10) * 0.3;
+    const rightArm = celebrating ? -2.55 - wave : lost ? -0.12 : mood === "battle" ? -2.2 : -2.75 + Math.sin(time * 1.1) * 0.08;
+    const leftArm = celebrating ? -2.55 + wave : lost ? -0.12 : 0.3;
+    const arm = (side, angle) => {
+      ctx.save();
+      ctx.translate(side * 0.14, -0.1 + breathe);
+      ctx.rotate(side * angle);
+      if (side > 0) { // Cetro en la mano derecha: la bola queda en el extremo alejado del cuerpo.
+        line(ctx, 0, 0.1, 0, 0.44, "#d9b45a", 0.03);
+        disc(ctx, 0, 0.46, 0.042, "#c2443a", OUT, 0.012);
+        disc(ctx, -0.012, 0.448, 0.012, "#ffd9d2", null);
+      }
+      box(ctx, -0.035, 0, 0.07, 0.19, "#3b4fa0", OUT, 0.016);
+      disc(ctx, 0, 0.2, 0.035, "#e9c39a", OUT, 0.012);
+      ctx.restore();
+    };
+    arm(-1, leftArm);
+    arm(1, rightArm);
+    // Cabeza, barba y corona.
+    const headY = -0.27 + breathe + (lost ? 0.03 : 0);
+    disc(ctx, 0, headY, 0.095, "#e9c39a", OUT, 0.02);
+    shape(ctx, "#e8e4da", () => { ctx.moveTo(-0.09, headY + 0.01); ctx.quadraticCurveTo(0, headY + 0.2, 0.09, headY + 0.01); ctx.quadraticCurveTo(0, headY + 0.07, -0.09, headY + 0.01); }, OUT, 0.014);
+    const blink = Math.sin(time * 0.9) > 0.985;
+    for (const eye of [-0.035, 0.035]) {
+      if (celebrating) line(ctx, eye - 0.016, headY - 0.012, eye + 0.016, headY - 0.012, OUT, 0.014);
+      else if (blink) line(ctx, eye - 0.012, headY - 0.01, eye + 0.012, headY - 0.01, OUT, 0.01);
+      else disc(ctx, eye, headY - 0.01 + (lost ? 0.012 : 0), 0.012, OUT, null);
+    }
+    if (celebrating) shape(ctx, "#7a2a22", () => ctx.arc(0, headY + 0.035, 0.03, 0, Math.PI), OUT, 0.01);
+    const crownY = headY - 0.085 - (celebrating ? jump * 0.35 : 0);
+    poly(ctx, [-0.085, crownY, -0.095, crownY - 0.09, -0.045, crownY - 0.045, 0, crownY - 0.11, 0.045, crownY - 0.045, 0.095, crownY - 0.09, 0.085, crownY], "#f2c14e", OUT, 0.016);
+    disc(ctx, 0, crownY - 0.03, 0.014, "#c2443a", null);
+    disc(ctx, -0.05, crownY - 0.022, 0.009, "#3f8fb3", null);
+    disc(ctx, 0.05, crownY - 0.022, 0.009, "#3f8fb3", null);
+    ctx.restore();
   }
 
   // Castillo visto de frente: dos torreones con tejado, muralla almenada, torre del homenaje con estandarte y portón con rastrillo.
@@ -693,5 +793,5 @@ const battlefield = (() => {
     ctx.fillRect(left, top, width * ratio, 0.022);
   }
 
-  return { terrain, gate, tower, enemy, healthBar, TOWER_ART, ENEMY_ART };
+  return { terrain, water, gate, king, tower, enemy, healthBar, TOWER_ART, ENEMY_ART };
 })();
