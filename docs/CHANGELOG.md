@@ -1,0 +1,114 @@
+# Cambios
+
+## Cambiar de estrategia cuesta menos
+
+- **Aviso de preparación:** antes de cada oleada, el panel avisa si viene una oleada aérea y tienes pocos arpones, o muchos enemigos con armadura y pocas ballestas o cañones, con el número que conviene tener.
+- **Vender devuelve el 85 %** de lo invertido (antes 70 %).
+- **El nivel 4 se encarece menos:** 3 × precio base + 25 de oro por cada torre que ya está en nivel 4 (antes + 65). Parámetros `SELL_REFUND` y `ELITE_STEP` en `game.js`.
+
+## Más bendiciones y oro creciente
+
+- Tres bendiciones nuevas, además de las tres que había: **Acero templado** (todas las torres +6 % de daño), **Manos diestras** (todas las torres disparan 4 % más rápido) y **Albañiles del rey** (recupera 2 de integridad). Todas se acumulan sin límite.
+- Desde la oleada 31, cada oleada da un 5 % más de oro por enemigo derrotado, acumulable (+5 % en la 31, +50 % en la 40, +100 % en la 50). El panel muestra el porcentaje actual. Parámetros en `LATE_GOLD` y `BLESSING` (`game.js`).
+
+## Reintentar la oleada perdida y repositorio público
+
+- Perder ya no borra la partida. La pantalla de derrota ofrece **Reintentar la oleada N**, que vuelve al inicio de esa oleada con las mismas torres, oro, integridad y bendiciones, o **Nueva partida**. Si cierras el juego tras perder, al volver puedes continuar desde esa misma oleada.
+- Los enemigos se dibujan por encima de charcos de fuego, ondas de impacto y partículas; los proyectiles, rayos y números de daño van sobre ellos y las barras de vida al final.
+- Proyecto preparado para publicarse: `README.md` para visitantes, licencia MIT, `.gitignore` y captura del juego.
+
+## Guía, Ira del Rey renovada y ajustes
+
+- **Guía del bastión** (botón 📖 Guía o tecla G): fichas de cada enemigo con sus rasgos, las torres que mejor le funcionan y las poco eficaces, y fichas de cada torre con sus números, contra quién es fuerte o débil y sus especializaciones. Si hay una oleada en curso, se pausa mientras lees.
+- **Ira del Rey**: ahora aniquila a todo enemigo que tenga la mitad de su vida o menos, y al resto le quita la mitad de la vida que le queda. Los que aún no han salido aparecen con la mitad. Los monjes no pueden curar por encima de lo que dejó el rayo.
+- La Ira se ve mucho más: rayos dorados sobre cada enemigo, estallido en los aniquilados, destello, temblor del tablero y el rótulo «IRA DEL REY» con el número de enemigos aniquilados.
+- Los rombos de nivel de las torres son más grandes y brillantes, con borde oscuro.
+- Las barras de vida se dibujan al final, por encima de proyectiles, explosiones y rayos, con borde más grueso, fondo rojo para la vida perdida y color según lo que queda (amarillo, naranja con la mitad o menos, rojo con un cuarto o menos).
+- La campana del campanario suena mucho más bajo, más corta y con más espacio entre toques.
+- El lobo y el jinete se redibujaron de perfil (antes, vistos desde arriba, parecían ratones): el lobo con hocico largo, orejas en punta y cola espesa; el jinete con caballo al galope, yelmo, escudo y lanza con banderín. Se voltean según caminen a la izquierda o a la derecha.
+
+## Música y efectos de sonido
+
+- Música de fondo medieval tranquila, generada en el momento (nunca se repite igual): bordón grave, laúd en arpegios y flauta con motivos en re dórico, con eco de sala de piedra.
+- La música cambia con la partida: calma entre oleadas, laúd más activo y tambor suave durante la oleada, y un golpe grave extra mientras hay un jefe. Al perder se apaga.
+- Cada torre tiene su sonido: cuerda de arco (vigía), crujido y golpe (catapulta), cuerda tensa (ballesta), campana (campanario), estampido (cañón), siseo (caldero), zumbido y golpe profundo (trebuchet) y cadena metálica (arpón). Se oyen a la izquierda o a la derecha según la columna.
+- Sonidos nuevos para construir (martillo), mejorar, vender (monedas), reforzar, bendición (arpa), Ira del Rey (trueno y coro), llegada y caída de jefes (cuerno y tambores) y enemigos derrotados.
+- Botón **Música: sí/no**. Volumen, silencio y música se recuerdan entre partidas (`bastion.audio`). El audio se pausa al cambiar de pestaña.
+- Límite de 28 voces simultáneas y espaciado por tipo de torre, para que con muchas torres no se sature.
+
+## Ira del Rey más accesible
+
+- La Ira del Rey cuesta ahora 200 de oro en la oleada 20 y sube un 4 % por oleada (296 en la 30, 360 en la 35, 438 en la 40). Antes costaba 400 y subía un 10 % por oleada, unos 1670 en la 35.
+
+## Pruebas reales y ajustes de interfaz
+
+- El tablero vuelve a resolución 2×. Solo baja a 1,5× si durante una oleada la media cae de 45 FPS dos tramos seguidos de 3 s, y lo avisa.
+- Las torres aún bloqueadas se ven en gris en la tienda con "Oleada N".
+- Al pasar el ratón por el tablero se marcan las casillas donde se puede construir.
+- Con integridad 2 o menos, el marcador se pone rojo y "Reforzar la base" parpadea si alcanza el oro.
+- Los comandos de desarrollo explican por qué no se puede construir (camino, casilla ocupada, oleada de desbloqueo, oro).
+
+## Menú de torre y bendiciones
+
+- Al hacer clic o clic derecho en una torre aparece un menú flotante junto a ella con su dibujo, nivel, mejorar, especialización, objetivo y venta (con el oro que recuperas). Se cierra con clic fuera, ✕ o `Esc`.
+- Las bendiciones son ahora un panel sobre el tablero con tres tarjetas ilustradas (Fuerza de asedio, Botín de guerra, Campanas lejanas) y un contador de cuántas veces elegiste cada una.
+
+## Arte nuevo de torres y enemigos
+
+- Todas las torres y enemigos se redibujaron con siluetas propias, contorno oscuro y una paleta común (piedra, madera, hierro, oro). Las torres giran hacia su objetivo y muestran el nivel con rombos dorados y un anillo dorado en el nivel 4.
+- Los enemigos miran hacia donde caminan y se animan: pies que alternan, patas del lobo y del caballo, alas del cuervo y del dragón, orbe del monje y mecha del zapador. Los jefes son más grandes y tienen barra de vida roja.
+- El ariete ahora es un ariete cubierto con cabeza de hierro y soldados empujando, en vez de parecer una carreta.
+- Los iconos de la tienda usan el mismo dibujo que la torre en el mapa.
+- El tablero se dibuja a 1,5× de resolución (1296 × 864, 1,5×) para que se vea nítido en pantallas grandes. La base fija de cada torre se guarda como imagen para no perder rendimiento.
+- Nueva galería: `index.html?gallery=1`.
+- `servidor.bat` / `servidor.ps1`: servidor local sin instalar nada (http://localhost:8000).
+
+## Disparos e impactos visibles
+
+- Nuevo `effects.js`. Cada torre dispara un proyectil propio con su color: flecha con pluma roja (vigía), piedra en arco con sombra (catapulta), virote cian (ballesta), bala con humo y explosión naranja (cañón), frasco en llamas que deja un charco de fuego (caldero), roca grande (trabuquete) y arpón con cuerda (antiaéreo). El campanario emite un pulso violeta.
+- Impactos con anillo y partículas, destello blanco en el enemigo golpeado, números de daño, brillo naranja mientras arde y estallido al morir.
+- Botón **Efectos: completos / reducidos**.
+- Los efectos no tocan la simulación: las referencias de `BALANCE.md` siguen siendo 42 y 40.
+- Nueva prueba `tests/e2e/performance.spec.cjs`: 56 torres, oleada 30, ×3, percentil 1 ≥ 30 FPS.
+
+## Guardar y continuar · barra de torres
+
+- Autoguardado en `localStorage` (`bastion.partida.v<BALANCE_VERSION>`) durante cada preparación: oro, semilla, oleada, integridad, refuerzos, bendiciones y torres con nivel, rama, objetivo e inversión. Al abrir aparece **Continuar / Nueva partida**. Guardados corruptos o de otra versión se ignoran. Perder borra el guardado.
+- **Reiniciar partida** pide confirmación con un segundo clic si hay progreso.
+- Las torres pasaron a una barra horizontal bajo el mapa, y el mapa es más grande. Sin scroll a 1366×768, 1536×740 y 1920×1080.
+- API de desarrollo: `setGold(n)` y `getSave()`.
+
+## Solo modo infinito e Ira del Rey
+
+- Se eliminó la campaña: mapas, estrellas, desbloqueos y selector. `levels.js` contiene solo la Guardia infinita.
+- Nuevo poder **Ira del Rey**: desde la oleada 20 reduce a la mitad la vida de todos los enemigos de la oleada, jefes incluidos. Una vez por oleada. Cuesta 400 en la 20 y un 10 % más por oleada. Parámetros en `WRATH` (`game.js`).
+- El récord se guarda con la versión de balance (`BALANCE_VERSION`), así que el récord antiguo de 60 oleadas ya no cuenta.
+- **Reforzar la base** muestra «Integridad máxima» al llegar a 7.
+- Pruebas reescritas para un solo modo. `tests/campaign.test.cjs` conserva el nombre pero ya no prueba la campaña.
+
+## Guardia infinita · variedad de defensas
+
+- Ocho torres por etapas, cuatro prioridades de objetivo, especializaciones en nivel 3 y nivel 4.
+- Cuatro temas con semilla y vista previa por entrada. Cuervos, monjes, zapadores, arietes y rotación de tres jefes.
+- Precio creciente por copia, venta al 70 %, bendiciones por jefe y refuerzo de integridad hasta siete en infinito.
+- Se ajustó el oro inicial de la campaña y se sustituyó el plan fijo del infinito por tres estrategias con compras durante toda la partida. Los resultados por semilla están en `BALANCE.md`.
+
+## HUD y medición de rendimiento
+
+- Barra compacta y fija con recursos y oleada, mapas ocultos durante la partida y torres en dos columnas con saldo previsto.
+- La derrota del infinito muestra las oleadas defendidas y el récord.
+- QA comprueba visibilidad a 1366 × 768 y 1920 × 1080, descarta 30 fotogramas iniciales y exige un percentil 1 de al menos 30 FPS.
+
+## Iteración de pruebas y balance
+
+- Se alinearon las instrucciones con la estructura real y se creó la documentación de diseño, balance y decisiones. El plan se trasladó a `docs/ROADMAP.md`.
+- La API de desarrollo permite cargar infinito, y las pruebas headless cubren también ese modo y el panel de resultado. La simulación rechaza compras y mejoras que no se puedan realizar.
+- El jefe resta hasta dos puntos de integridad y el resultado muestra opciones para reintentar o volver a los mapas.
+- El infinito incorpora oleadas de respiro, escalado gradual y recompensa adicional por jefe. Se incorporó una estrategia fija a las pruebas automáticas.
+- Se añadieron cañón y caldero de aceite con mejoras, empuje y quemadura.
+
+## Estado inicial de esta iteración
+
+- Campaña de cinco mapas, progreso y estrellas locales, y modo infinito desbloqueable.
+- Pruebas automatizadas de campaña en Edge headless y simulación con Vitest.
+- Documentación reorganizada bajo `docs/` y decisión de conservar el arranque local sin servidor.

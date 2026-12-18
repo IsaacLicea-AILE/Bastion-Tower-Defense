@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bastión · Defensa del Paso</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="audio.js" defer></script>
+  <script src="battlefield.js" defer></script>
+  <script src="effects.js" defer></script>
+  <script src="levels.js" defer></script>
+  <script src="game.js" defer></script>
+  <script src="gallery.js" defer></script>
+  <script src="guide.js" defer></script>
+</head>
+<body>
+  <main class="game">
+    <header class="heading">
+      <div class="identity">
+        <span class="crest" aria-hidden="true"><span></span></span>
+        <h1>Bastión</h1>
+      </div>
+      <dl class="resources" aria-label="Recursos">
+        <div class="resource resource-gold"><dt>Oro</dt><dd id="gold">245</dd></div>
+        <div class="resource resource-health"><dt>Integridad</dt><dd id="health">5 / 5</dd></div>
+        <div class="resource resource-wave"><dt>Oleada</dt><dd id="wave-number">1 · Infinito</dd></div>
+      </dl>
+    </header>
+    <div class="layout">
+      <aside class="shop" aria-label="Torres">
+        <h3>Torres</h3>
+        <div class="tower-list" role="group" aria-label="Torre que se construirá en la siguiente casilla libre">
+          <button type="button" class="tower-card" id="tower-watch" aria-pressed="true">
+            <span class="tower-icon watch-icon" aria-hidden="true"></span>
+            <span class="tower-info"><strong>Vigía</strong><small>Disparo rápido</small></span>
+            <span class="tower-price" id="price-watch">35 <span>oro</span></span>
+            <span class="tower-balance" id="balance-watch"></span>
+          </button>
+          <button type="button" class="tower-card" id="tower-catapult" aria-pressed="false">
+            <span class="tower-icon catapult-icon" aria-hidden="true"></span>
+            <span class="tower-info"><strong>Catapulta</strong><small>Impacto de área</small></span>
+            <span class="tower-price" id="price-catapult">55 <span>oro</span></span>
+            <span class="tower-balance" id="balance-catapult"></span>
+          </button>
+          <button type="button" class="tower-card" id="tower-ballista" aria-pressed="false" hidden>
+            <span class="tower-icon ballista-icon" aria-hidden="true"></span>
+            <span class="tower-info"><strong>Ballesta</strong><small>Perfora la armadura</small></span>
+            <span class="tower-price" id="price-ballista">65 <span>oro</span></span>
+            <span class="tower-balance" id="balance-ballista"></span>
+          </button>
+          <button type="button" class="tower-card" id="tower-bell" aria-pressed="false" hidden>
+            <span class="tower-icon bell-icon" aria-hidden="true"></span>
+            <span class="tower-info"><strong>Campanario</strong><small>Ralentiza a los enemigos cercanos</small></span>
+            <span class="tower-price" id="price-bell">60 <span>oro</span></span>
+            <span class="tower-balance" id="balance-bell"></span>
+          </button>
+          <button type="button" class="tower-card" id="tower-cannon" aria-pressed="false" hidden>
+            <span class="tower-icon ballista-icon" aria-hidden="true"></span><span class="tower-info"><strong>Cañón</strong><small>Daño perforante y empuje</small></span><span class="tower-price" id="price-cannon">90 <span>oro</span></span><span class="tower-balance" id="balance-cannon"></span>
+          </button>
+          <button type="button" class="tower-card" id="tower-oil" aria-pressed="false" hidden>
+            <span class="tower-icon catapult-icon" aria-hidden="true"></span><span class="tower-info"><strong>Caldero</strong><small>Quemadura en área corta</small></span><span class="tower-price" id="price-oil">75 <span>oro</span></span><span class="tower-balance" id="balance-oil"></span>
+          </button>
+          <button type="button" class="tower-card" id="tower-trebuchet" aria-pressed="false" hidden><span class="tower-icon catapult-icon" aria-hidden="true"></span><span class="tower-info"><strong>Trabuquete</strong><small>Artillería de largo alcance</small></span><span class="tower-price" id="price-trebuchet"></span><span class="tower-balance" id="balance-trebuchet"></span></button>
+          <button type="button" class="tower-card" id="tower-harpoon" aria-pressed="false" hidden><span class="tower-icon ballista-icon" aria-hidden="true"></span><span class="tower-info"><strong>Arpón</strong><small>Solo voladores</small></span><span class="tower-price" id="price-harpoon"></span><span class="tower-balance" id="balance-harpoon"></span></button>
+        </div>
+      </aside>
+      <section class="map" aria-labelledby="map-title">
+        <div class="map-heading">
+          <h2 id="map-title" tabindex="-1">Guardia infinita</h2>
+          <div class="sound">
+            <label for="sound-volume">Volumen</label>
+            <input id="sound-volume" type="range" min="0" max="100" value="35">
+            <button type="button" id="sound-toggle" aria-pressed="false">Silenciar</button>
+            <button type="button" id="guide-toggle" aria-expanded="false" aria-controls="guide" title="Qué hace cada enemigo y qué torres usar (tecla G)">📖 Guía</button>
+            <button type="button" id="music-toggle" aria-pressed="true" title="Música de fondo medieval">Música: sí</button>
+            <button type="button" id="effects-toggle" aria-pressed="false" title="Reduce partículas y números de daño si el juego va lento">Efectos: completos</button>
+          </div>
+        </div>
+        <div class="board">
+          <canvas id="board" width="1728" height="1152" aria-label="Camino de la entrada al oeste a la base al este"></canvas>
+          <div class="build-sites" id="sites" aria-label="Casillas de construcción"></div>
+          <div class="tower-menu" id="placement-tools" hidden role="dialog" aria-label="Opciones de la torre">
+            <div class="tower-menu-head">
+              <canvas class="tower-menu-icon" id="tower-menu-icon" width="72" height="72" aria-hidden="true"></canvas>
+              <p id="placement-selection"></p>
+              <button type="button" id="cancel-move" aria-label="Cerrar menú de la torre" title="Cerrar (Esc)">✕</button>
+            </div>
+            <div class="placement-actions">
+              <button type="button" id="upgrade-tower" hidden disabled>Mejorar torre</button>
+              <button type="button" id="branch-a" hidden></button>
+              <button type="button" id="branch-b" hidden></button>
+              <button type="button" id="target-mode" hidden></button>
+              <button type="button" id="remove-tower" disabled>Vender torre</button>
+            </div>
+            <p class="tower-menu-hint">Para moverla gratis, arrástrala o elige otra casilla libre.</p>
+          </div>
+          <div class="blessings" id="blessings" hidden role="dialog" aria-labelledby="blessings-title" aria-modal="true">
+            <div class="blessings-card">
+              <p class="blessings-eyebrow">Jefe derrotado</p>
+              <h2 id="blessings-title">Bendición del rey</h2>
+              <p class="blessings-sub">Elige una mejora para el resto de la partida</p>
+              <div class="blessings-options">
+                <button type="button" class="blessing" id="bless-damage"><canvas class="blessing-icon" data-tower="catapult" width="96" height="96" aria-hidden="true"></canvas><strong>Fuerza de asedio</strong><small>Catapultas +15 % de daño</small><em class="blessing-count" id="bless-damage-count"></em></button>
+                <button type="button" class="blessing" id="bless-gold"><span class="blessing-icon coin" aria-hidden="true"></span><strong>Botín de guerra</strong><small>+20 % de oro por baja</small><em class="blessing-count" id="bless-gold-count"></em></button>
+                <button type="button" class="blessing" id="bless-range"><canvas class="blessing-icon" data-tower="bell" width="96" height="96" aria-hidden="true"></canvas><strong>Campanas lejanas</strong><small>Campanarios +0,4 de alcance</small><em class="blessing-count" id="bless-range-count"></em></button>
+                <button type="button" class="blessing" id="bless-power"><span class="blessing-icon glyph" aria-hidden="true">⚔</span><strong>Acero templado</strong><small>Todas las torres +6 % de daño</small><em class="blessing-count" id="bless-power-count"></em></button>
+                <button type="button" class="blessing" id="bless-haste"><span class="blessing-icon glyph" aria-hidden="true">⏳</span><strong>Manos diestras</strong><small>Todas las torres disparan 4 % más rápido</small><em class="blessing-count" id="bless-haste-count"></em></button>
+                <button type="button" class="blessing" id="bless-mend"><span class="blessing-icon glyph" aria-hidden="true">♥</span><strong>Albañiles del rey</strong><small>Recupera 2 de integridad</small><em class="blessing-count" id="bless-mend-count"></em></button>
+              </div>
+            </div>
+          </div>
+          <div class="result-overlay" id="resume-overlay" hidden role="dialog" aria-labelledby="resume-title" aria-modal="true">
+            <div class="result-card">
+              <h2 id="resume-title">Partida guardada</h2>
+              <p id="resume-detail"></p>
+              <button type="button" id="resume-continue">Continuar</button>
+              <button type="button" id="resume-new">Nueva partida</button>
+            </div>
+          </div>
+          <div class="result-overlay" id="result-overlay" hidden role="dialog" aria-labelledby="result-title" aria-modal="true">
+            <div class="result-card">
+              <h2 id="result-title"></h2>
+              <p id="result-detail"></p>
+              <button type="button" id="result-retry">Reintentar</button>
+              <button type="button" id="result-new">Nueva partida</button>
+            </div>
+          </div>
+        </div>
+        <div class="map-label" aria-hidden="true"><span id="entrance-label">Entrada</span><span>Base</span></div>
+        <p id="frame-rate" class="map-label" hidden></p>
+      </section>
+      <aside class="controls" aria-label="Controles de partida">
+        <div class="wave">
+          <h2 id="phase">Prepara la defensa</h2>
+          <p id="remaining"></p>
+          <p id="lineup"></p>
+          <p id="wave-warning" class="wave-warning" hidden role="status"></p>
+          <p id="best-score" hidden></p>
+          <p id="level-tip" class="hint" hidden></p>
+        </div>
+        <div class="actions">
+          <button type="button" id="start"><span id="start-label">Enviar oleada</span> <span aria-hidden="true">→</span></button>
+          <button type="button" id="reset">Reiniciar partida</button>
+        </div>
+        <div class="playback" aria-label="Ritmo de juego">
+          <button type="button" id="pause" disabled>Pausar</button>
+          <button type="button" id="speed" title="Cambiar velocidad con F">Velocidad ×1</button>
+        </div>
+        <button type="button" id="reinforce">Reforzar la base</button>
+        <button type="button" id="wrath" hidden>Ira del Rey</button>
+        <div class="workshop">
+          <h3>Construcción</h3>
+          <p class="hint" id="build-hint"></p>
+          <p id="message" class="message" role="status"></p>
+        </div>
+      </aside>
+    </div>
+  </main>
+  <div class="guide-overlay" id="guide" hidden role="dialog" aria-modal="true" aria-labelledby="guide-title">
+    <div class="guide-panel">
+      <header class="guide-head">
+        <h3 id="guide-title">Guía del bastión</h3>
+        <div class="guide-tabs" role="tablist">
+          <button type="button" role="tab" data-guide-tab="enemies" aria-selected="true">Enemigos</button>
+          <button type="button" role="tab" data-guide-tab="towers" aria-selected="false">Torres</button>
+        </div>
+        <button type="button" class="guide-close" aria-label="Cerrar guía">✕</button>
+      </header>
+      <p class="guide-note">Si hay una oleada en curso, el juego se pausa mientras lees.</p>
+      <div class="guide-list"></div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Dependencias y resultados de pruebas
+node_modules/
+test-results/
+playwright-report/
+
+# Borradores internos
+docs/archivo/
+
+# Archivos del sistema y del editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log
+
+# Secretos (el proyecto no usa ninguno)
+.env
+.env.*

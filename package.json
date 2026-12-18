@@ -1,0 +1,15 @@
+{
+  "name": "bastion",
+  "version": "1.0.0",
+  "description": "Tower defense medieval en HTML, CSS y JavaScript, sin dependencias.",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:balance": "vitest run"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "vitest": "^5.1.2"
+  }
+}
