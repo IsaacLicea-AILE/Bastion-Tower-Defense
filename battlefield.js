@@ -793,5 +793,37 @@ const battlefield = (() => {
     ctx.fillRect(left, top, width * ratio, 0.022);
   }
 
-  return { terrain, water, gate, king, tower, enemy, healthBar, TOWER_ART, ENEMY_ART };
+  function coverage(ctx, point, radius, stats, routes) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = stats.slow ? "#c8a0ff21" : "#f3d59119";
+    ctx.fill();
+    ctx.strokeStyle = stats.slow ? "#dfbfff" : "#f3d591a0";
+    ctx.lineWidth = 0.025;
+    ctx.stroke();
+    ctx.clip();
+
+    // El mismo círculo recorta tanto los giros terrestres como las diagonales de vuelo.
+    for (const flying of [false, true]) {
+      if (flying ? stats.groundOnly : stats.airOnly) continue;
+      ctx.beginPath();
+      for (const ground of Object.values(routes)) {
+        const { segments } = flying ? ground.flight : ground;
+        ctx.moveTo(segments[0].start.x, segments[0].start.y);
+        for (const { end } of segments) ctx.lineTo(end.x, end.y);
+      }
+      ctx.setLineDash(flying ? [0.21, 0.13] : []);
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#243036";
+      ctx.lineWidth = flying ? 0.11 : 0.17;
+      ctx.stroke();
+      ctx.strokeStyle = stats.slow ? "#deb9ff" : flying ? "#9be9ff" : "#ffdc86";
+      ctx.lineWidth = flying ? 0.065 : 0.11;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  return { terrain, water, gate, king, tower, enemy, healthBar, coverage, TOWER_ART, ENEMY_ART };
 })();

@@ -58,19 +58,35 @@ function available(type) {
 }
 
 const ENEMIES = {
-  raider: { icon: "⚔", label: "saqueadores", health: 72, speed: 1.35, reward: 8, color: "#d88152" },
-  wolf: { icon: "🐺", label: "lobos", health: 48, speed: 2.65, reward: 6, color: "#b4b7d7" },
-  guard: { icon: "🛡", label: "soldados con escudo", health: 120, speed: 1.18, armor: 0.55, reward: 12, color: "#789eaa" },
-  rider: { icon: "♞", label: "jinetes", health: 102, speed: 2.32, armor: 0.25, reward: 10, color: "#b68c68" },
-  crow: { icon: "🐦", label: "cuervos", health: 48, speed: 1.75, reward: 8, flying: true, color: "#647bad" },
-  monk: { icon: "✚", label: "monjes oscuros", health: 82, speed: 1.2, reward: 15, heal: 14, color: "#956fb1" },
-  sapper: { icon: "⚒", label: "zapadores", health: 94, speed: 1.5, reward: 14, disable: 5, color: "#df9759" },
-  ram: { icon: "🪵", label: "arietes", health: 620, speed: 0.75, armor: 0.35, steadfast: true, reward: 26, color: "#bb8c56" },
-  dragon: { icon: "🐉", label: "dragón joven", boss: true, flying: true, fireproof: true, health: 880, speed: 0.95, reward: 70, livesCost: 2, color: "#db684c" },
-  giant: { icon: "🪨", label: "gigante", boss: true, health: 2250, speed: 0.7, armor: 0.25, reward: 70, livesCost: 2, color: "#a3ad80" },
-  commander: { icon: "♛", boss: true, label: "señor de la guerra", health: 1200, speed: 0.93, armor: 0.62, reward: 70,
+  raider: { icon: "⚔", singular: "saqueador", label: "saqueadores", health: 72, speed: 1.35, reward: 8, color: "#d88152" },
+  wolf: { icon: "🐺", singular: "lobo", label: "lobos", health: 48, speed: 2.65, reward: 6, color: "#b4b7d7" },
+  guard: { icon: "🛡", singular: "soldado con escudo", label: "soldados con escudo", health: 120, speed: 1.18, armor: 0.55, reward: 12, color: "#789eaa" },
+  rider: { icon: "♞", singular: "jinete", label: "jinetes", health: 102, speed: 2.32, armor: 0.25, reward: 10, color: "#b68c68" },
+  crow: { icon: "🐦", singular: "cuervo", label: "cuervos", health: 48, speed: 1.75, reward: 8, flying: true, color: "#647bad" },
+  monk: { icon: "✚", singular: "monje oscuro", label: "monjes oscuros", health: 82, speed: 1.2, reward: 15, heal: 14, color: "#956fb1" },
+  sapper: { icon: "⚒", singular: "zapador", label: "zapadores", health: 94, speed: 1.5, reward: 14, disable: 5, color: "#df9759" },
+  ram: { icon: "🪵", singular: "ariete", label: "arietes", health: 620, speed: 0.75, armor: 0.35, steadfast: true, reward: 26, color: "#bb8c56" },
+  dragon: { icon: "🐉", singular: "dragón joven", label: "dragones jóvenes", boss: true, flying: true, fireproof: true, health: 880, speed: 0.95, reward: 70, livesCost: 2, color: "#db684c" },
+  giant: { icon: "🪨", singular: "gigante", label: "gigantes", boss: true, health: 2250, speed: 0.7, armor: 0.25, reward: 70, livesCost: 2, color: "#a3ad80" },
+  commander: { icon: "♛", boss: true, singular: "señor de la guerra", label: "señores de la guerra", health: 1200, speed: 0.93, armor: 0.62, reward: 70,
     livesCost: 2, rallyRange: 1.65, rallyBonus: 0.23, color: "#e2ac57" },
 };
+
+function enemyCount(type, count) {
+  const enemy = ENEMIES[type];
+  return count + " " + (count === 1 ? enemy.singular : enemy.label);
+}
+
+function finishBreachReport() {
+  const lanes = [];
+  for (const [path, counts] of state.waveBreaches) {
+    const enemies = Array.from(counts, ([type, count]) => enemyCount(type, count));
+    lanes.push(level.routeNames[path] + ": " + enemies.join(", "));
+  }
+  const outcome = lanes.length ? "Fugas por entrada · " + lanes.join(" · ") : "Defensa intacta";
+  state.breachReport = "Oleada " + (state.waveIndex + 1) + " · " + outcome;
+  state.breachHighlightUntil = performance.now() + 2000;
+}
 
 function prepareWave(groups, defaultPath, routeNames) {
   const counts = new Map();
@@ -85,7 +101,7 @@ function prepareWave(groups, defaultPath, routeNames) {
   }
   return {
     lineup: Array.from(counts, ([path, lane]) => {
-      const enemies = Array.from(lane, ([enemy, count]) => `${ENEMIES[enemy].icon} ${count} ${ENEMIES[enemy].label}`).join(", ");
+      const enemies = Array.from(lane, ([enemy, count]) => `${ENEMIES[enemy].icon} ${enemyCount(enemy, count)}`).join(", ");
       return routeNames ? `${routeNames[path]}: ${enemies}` : enemies;
     }).join(" · "),
     spawns: spawns.sort((a, b) => a.time - b.time),
@@ -101,8 +117,8 @@ function prepareLevel(config) {
     });
     const start = points[0], end = points.at(-1);
     const length = Math.hypot(end.x - start.x, end.y - start.y);
-    const flight = { segments: [{ start, end, length }], length };
-    return [name, { points, segments, flight, length: segments.reduce((sum, part) => sum + part.length, 0) }];
+    const flight = { path: name, segments: [{ start, end, length }], length };
+    return [name, { path: name, points, segments, flight, length: segments.reduce((sum, part) => sum + part.length, 0) }];
   }));
   const allRoutes = Object.values(routes);
   const segments = allRoutes.flatMap(route => route.segments);
@@ -135,7 +151,7 @@ const RESOLUTIONS = [2, 1.5];
 let resolution = RESOLUTIONS[0];
 let cell = canvas.width / RULES.columns;
 const ui = Object.fromEntries(
-  [...Object.keys(TOWERS).map(type => `price-${type}`), "gold", "health", "wave-number", "phase", "remaining", "lineup", "build-hint",
+  [...Object.keys(TOWERS).map(type => `price-${type}`), "gold", "health", "wave-number", "phase", "remaining", "breach-report", "result-breaches", "lineup", "build-hint",
     "message", "sites", "placement-tools", "placement-selection", "cancel-move",
     "reinforce", "blessings", "bless-damage", "bless-gold", "bless-range", "bless-damage-count", "bless-gold-count", "bless-range-count", "wave-warning", "map-picker", "map-list", "map-picker-close", "change-map", "bless-power", "bless-haste", "bless-mend", "bless-power-count", "bless-haste-count", "bless-mend-count", "tower-menu-icon", "target-mode", "branch-a", "branch-b", "remove-tower", "upgrade-tower", "tower-watch", "tower-catapult", "tower-ballista", "tower-bell", "tower-cannon", "tower-oil", "tower-harpoon", "tower-trebuchet", "balance-harpoon", "balance-trebuchet", "best-score", "start", "start-label", "reset",
     "wrath", "resume-overlay", "resume-detail", "resume-continue", "resume-new", "map-title", "entrance-label", "level-tip", "pause", "speed", "frame-rate", "result-overlay", "result-title", "result-detail", "result-retry", "result-new", "balance-watch", "balance-catapult", "balance-ballista", "balance-bell", "balance-cannon", "balance-oil"]
@@ -181,7 +197,7 @@ function saveGame() {
   if (!autosave || state.phase !== "ready") return;
   const data = {
     version: BALANCE_VERSION, gold: state.gold, seed: state.seed, health: state.health, waveIndex: state.waveIndex,
-    reinforcements: state.reinforcements, blessings: state.blessings, blessingDue: state.blessingDue, breaches: state.breaches,
+    reinforcements: state.reinforcements, blessings: state.blessings, blessingDue: state.blessingDue, breaches: state.breaches, breachReport: state.breachReport,
     towers: Array.from(state.towers, ([site, t]) => ({
       site, type: t.type, rank: t.rank, invested: t.invested, mode: t.mode ?? "first",
       branch: t.branch ? BRANCHES[t.type].indexOf(t.branch) : null, disabledTime: t.disabledTime ?? 0,
@@ -203,6 +219,7 @@ function restoreGame(data) {
   Object.assign(state, {
     gold: data.gold, seed: data.seed, health: data.health, waveIndex: data.waveIndex, reinforcements: data.reinforcements,
     blessings: { ...newBlessings(), ...data.blessings }, blessingDue: Boolean(data.blessingDue), breaches: data.breaches ?? 0,
+    breachReport: typeof data.breachReport === "string" ? data.breachReport : "",
   });
   state.currentWave = endlessWave(state.waveIndex);
   state.nextWave = endlessWave(state.waveIndex + 1);
@@ -250,6 +267,9 @@ function newGame() {
     waveTime: 0,
     enemies: [],
     breaches: 0,
+    waveBreaches: new Map(),
+    breachReport: "",
+    breachHighlightUntil: 0,
     reinforcements: 0,
     wrath: false,
     wrathFlash: 0,
@@ -334,7 +354,8 @@ function themeFor(index, seed) {
 function endlessWave(index) {
   const main = index % 2 ? "south" : "north";
   const flank = index % 2 ? "north" : "south";
-  const [theme, front, side, escort] = THEMES[themeFor(index, state.seed)];
+  const themeIndex = themeFor(index, state.seed);
+  const [theme, front, side, escort] = THEMES[themeIndex];
   const growth = Math.floor(index * 0.7);
   const groups = [
     { path: main, enemy: front, count: (index === 1 ? 3 : 7) + Math.min(growth, 30), interval: 0.61, delay: 0 },
@@ -348,6 +369,7 @@ function endlessWave(index) {
   if ((index + 1) % 5 === 0) groups.push({ path: flank, enemy: ["commander", "dragon", "giant"][Math.floor(index / 5) % 3], count: 1, interval: 1, delay: 8 });
   const wave = prepareWave(groups, main, level.routeNames);
   wave.lineup = theme + " · " + wave.lineup;
+  wave.family = ["wolves", "shields", "air", "siege"][themeIndex]; // Para la música y las señales de sonido.
   return wave;
 }
 
@@ -356,6 +378,7 @@ function canMoveTowers() {
 }
 
 function selectTower(index) {
+  if (selectedTower !== index) gameAudio.play("select");
   selectedTower = index;
   ui.message.textContent = "";
   refreshBoardControls();
@@ -715,6 +738,9 @@ function refreshInterface() {
   ui["best-score"].textContent = `Oleadas defendidas: ${state.waveIndex} · Récord: ${endlessBest}` +
     (lateGold() > 1 ? ` · Oro por baja +${Math.round((lateGold() - 1) * 100)} %` : "");
   ui["level-tip"].hidden = !level.tip || state.phase !== "ready" || state.waveIndex > 0;
+  ui["breach-report"].hidden = state.phase !== "ready" || !state.breachReport;
+  ui["breach-report"].textContent = state.breachReport;
+  ui["result-breaches"].textContent = ended ? state.breachReport : "";
   ui.lineup.hidden = ended;
   ui.lineup.textContent = state.phase === "ready" ? wave.lineup : `Siguiente oleada · ${nextWave.lineup}`;
   const warning = state.phase === "ready" ? waveWarning(wave) : "";
@@ -775,8 +801,11 @@ ui.start.addEventListener("click", () => {
   clearDrag();
   selectedTower = null;
   gameAudio.unlock();
-  gameAudio.play("wave");
-  if (state.currentWave.spawns.filter(spawn => spawn.enemy === "wolf").length >= 6) gameAudio.play("howl");
+  gameAudio.play("wave", { air: state.currentWave.family === "air",
+    wolves: state.currentWave.spawns.filter(spawn => spawn.enemy === "wolf").length >= 6 });
+  state.waveBreaches.clear();
+  state.breachReport = "";
+  state.breachHighlightUntil = 0;
   state.phase = "running";
   for (const tower of state.towers.values()) tower.cooldown = 0;
   ui.message.textContent = "Puedes seguir construyendo durante la oleada.";
@@ -898,11 +927,15 @@ function update(seconds) {
     state.enemies.push({ type: enemy, route, ...positionAt(route, 0), distance: 0, health, maxHealth,
       ...(state.wrath ? { healCap: health } : {}) });
     if (ENEMIES[enemy].boss) gameAudio.play("boss", { enemy });
+    if (enemy === "crow" && state.enemies.filter(unit => unit.type === "crow").length === 1) gameAudio.play("flock", { x: 6 });
     state.spawned++;
   }
 
   for (const tower of state.towers.values()) {
-    if (tower.disabledTime > 0) tower.disabledTime = Math.max(0, tower.disabledTime - seconds);
+    if (tower.disabledTime > 0) {
+      tower.disabledTime = Math.max(0, tower.disabledTime - seconds);
+      if (tower.disabledTime === 0) gameAudio.play("recover", { x: tower.x });
+    }
   }
   const commanders = state.enemies.filter(enemy => ENEMIES[enemy.type].rallyRange);
   const bells = Array.from(state.towers.values()).filter(tower => TOWERS[tower.type].slow && !tower.disabledTime);
@@ -910,7 +943,7 @@ function update(seconds) {
     bell.focus = pickTarget(bell, TOWERS.bell);
     if (bell.focus) {
       fx.bell(bell, towerRange(bell.type, bell.rank, bell.branch));
-      gameAudio.play("shot", { type: "bell", x: bell.x });
+      gameAudio.play("shot", { type: "bell", x: bell.x, rank: bell.rank, branch: bell.branch ? BRANCHES.bell.indexOf(bell.branch) : null });
     }
   }
   for (const enemy of state.enemies) {
@@ -923,8 +956,11 @@ function update(seconds) {
     if (enemy.health <= 0) continue;
     if (definition.heal) {
       for (const ally of state.enemies) {
-        if (ally !== enemy && ally.health > 0 && Math.hypot(ally.x - enemy.x, ally.y - enemy.y) <= 1.8)
-          ally.health = Math.min(ally.healCap ?? ally.maxHealth, ally.health + definition.heal * seconds);
+        if (ally !== enemy && ally.health > 0 && Math.hypot(ally.x - enemy.x, ally.y - enemy.y) <= 1.8) {
+          const cap = ally.healCap ?? ally.maxHealth;
+          if (ally.health < cap - 1) gameAudio.play("heal", { x: enemy.x }); // Aviso táctico: alguien está recuperando vida.
+          ally.health = Math.min(cap, ally.health + definition.heal * seconds);
+        }
       }
     }
     const leader = commanders.find(unit => unit !== enemy && unit.route === enemy.route &&
@@ -944,8 +980,15 @@ function update(seconds) {
   const escaped = state.enemies.filter(enemy => enemy.health > 0 && enemy.distance >= enemy.route.length);
   state.enemies = state.enemies.filter(enemy => enemy.health <= 0 || enemy.distance < enemy.route.length);
   state.breaches += escaped.length;
-  for (const enemy of escaped) state.health = Math.max(0, state.health - (ENEMIES[enemy.type].livesCost ?? 1));
+  for (const enemy of escaped) {
+    const path = enemy.route.path;
+    if (!state.waveBreaches.has(path)) state.waveBreaches.set(path, new Map());
+    const counts = state.waveBreaches.get(path);
+    counts.set(enemy.type, (counts.get(enemy.type) ?? 0) + 1);
+    state.health = Math.max(0, state.health - (ENEMIES[enemy.type].livesCost ?? 1));
+  }
   if (state.health === 0) {
+    finishBreachReport();
     state.phase = "lost";
     gameAudio.play("lost");
     ui.message.textContent = "Reintenta la oleada con otra defensa o empieza una partida nueva.";
@@ -953,7 +996,7 @@ function update(seconds) {
     refreshBoardControls();
     return;
   }
-  if (escaped.length) gameAudio.play("escape");
+  if (escaped.length) gameAudio.play("escape", { count: escaped.length });
 
   for (const tower of state.towers.values()) {
     const stats = tower.stats ?? TOWERS[tower.type];
@@ -985,7 +1028,9 @@ function update(seconds) {
       Object.assign(target, positionAt(target.route, target.distance));
     }
     fx.shot(tower, target, stats, hits);
-    gameAudio.play("shot", { type: tower.type, x: tower.x, tx: target.x, speed: speedMultiplier });
+    gameAudio.play("shot", { type: tower.type, x: tower.x, tx: target.x, speed: speedMultiplier, rank: tower.rank,
+      branch: tower.branch ? BRANCHES[tower.type].indexOf(tower.branch) : null,
+      armored: (ENEMIES[target.type].armor ?? 0) >= 0.5, target: target.type });
   }
   const defeated = state.enemies.filter(enemy => enemy.health <= 0);
   for (const enemy of defeated) {
@@ -998,7 +1043,10 @@ function update(seconds) {
         const distance = Math.hypot(enemy.x - tower.x, enemy.y - tower.y);
         if (distance < best) { closest = tower; best = distance; }
       }
-      if (closest) closest.disabledTime = ENEMIES[enemy.type].disable;
+      if (closest) {
+        closest.disabledTime = ENEMIES[enemy.type].disable;
+        gameAudio.play("disable", { x: closest.x });
+      }
     }
     if (ENEMIES[enemy.type].boss) {
       state.gold += 75;
@@ -1008,6 +1056,7 @@ function update(seconds) {
   state.enemies = state.enemies.filter(enemy => enemy.health > 0);
 
   if (state.spawned === wave.spawns.length && state.enemies.length === 0) {
+    finishBreachReport();
     state.waveIndex++;
     state.currentWave = state.nextWave;
     state.nextWave = endlessWave(state.waveIndex + 1);
@@ -1020,7 +1069,7 @@ function update(seconds) {
     state.waveTime = 0;
     state.wrath = false;
     kingCheerStart = performance.now();
-    gameAudio.play("won");
+    gameAudio.play("won", { boss: state.blessingDue });
     const unlock = Object.keys(TOWERS).find(type => UNLOCK_WAVE[type] === state.waveIndex + 1);
     ui.message.textContent = unlock ? `Nueva torre disponible · ${TOWERS[unlock].name}`
       : state.waveIndex + 1 === WRATH.from ? "Poder desbloqueado · Ira del Rey: reduce a la mitad la vida de toda la oleada."
@@ -1146,18 +1195,31 @@ function draw() {
   ctx.scale(cell, cell);
   const clock = performance.now() / 1000;
   battlefield.water(ctx, level.blocked, fx.reduced ? 0 : clock);
+  if (state.waveBreaches.size && performance.now() < state.breachHighlightUntil) {
+    ctx.save();
+    ctx.strokeStyle = "#ffcb78";
+    ctx.lineWidth = 0.075;
+    for (const [path, counts] of state.waveBreaches) {
+      const flights = new Set(Array.from(counts.keys(), type => Boolean(ENEMIES[type].flying)));
+      for (const flying of flights) {
+        const route = flying ? level.routes[path].flight : level.routes[path];
+        ctx.setLineDash(flying ? [0.17, 0.12] : []);
+        ctx.beginPath();
+        ctx.moveTo(route.segments[0].start.x, route.segments[0].start.y);
+        for (const { end } of route.segments) ctx.lineTo(end.x, end.y);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
   const rangeSite = towerDrag?.active ? (towerDrag.target ?? selectedTower) :
     preview !== null && !siteButtons[preview].disabled ? preview : selectedTower;
   if (rangeSite !== null) {
     const point = level.sites[rangeSite];
-    const tower = state.towers.get(rangeSite) ?? state.towers.get(selectedTower);
-    ctx.beginPath();
-    ctx.arc(point.x, point.y, towerRange(tower?.type ?? towerType, tower?.rank, tower?.branch), 0, Math.PI * 2);
-    ctx.fillStyle = "#f3d59124";
-    ctx.fill();
-    ctx.strokeStyle = "#f3d591a0";
-    ctx.lineWidth = 0.02;
-    ctx.stroke();
+    const tower = towerDrag?.active ? state.towers.get(towerDrag.origin)
+      : state.towers.get(rangeSite) ?? state.towers.get(selectedTower);
+    const type = tower?.type ?? towerType;
+    battlefield.coverage(ctx, point, towerRange(type, tower?.rank, tower?.branch), TOWERS[type], level.routes);
   }
 
   const base = level.base;
@@ -1261,6 +1323,38 @@ let previousTime = performance.now();
 let accumulator = 0;
 let sampledTime = 0;
 let sampledFrames = 0;
+// Describe el combate al audio unas cuatro veces por segundo: fase, jefe, presión, familia de oleada y tropas en el campo.
+let sceneTime = -Infinity;
+function describeScene(now) {
+  if (now - sceneTime < 250) return;
+  sceneTime = now;
+  const running = state.phase === "running";
+  const counts = {};
+  let near = 0, close = 0, boss = null;
+  if (running) {
+    for (const enemy of state.enemies) {
+      const entry = counts[enemy.type] ??= [0, 0];
+      entry[0]++;
+      entry[1] += enemy.x;
+      const progress = enemy.distance / enemy.route.length;
+      if (progress > 0.6) near++;
+      if (progress > 0.85) close++;
+      if (ENEMIES[enemy.type].boss) boss = enemy.type;
+    }
+    for (const entry of Object.values(counts)) entry[1] /= entry[0];
+    let watches = 0;
+    for (const tower of state.towers.values()) if (tower.type === "watch") watches++;
+    counts.watchTowers = watches;
+  }
+  gameAudio.scene({
+    phase: state.phase === "lost" ? "lost" : running ? "battle" : "calm",
+    boss, counts, water: level.blocked.length > 0,
+    family: running ? state.currentWave.family ?? null : null,
+    // Presión alta: varios enemigos pasada la mitad larga del camino, o alguno ya ante el portón.
+    pressure: running && (near >= 4 || close >= 1),
+  });
+}
+
 let devFrameTimes = [];
 let devFrameCount = 0;
 const step = 1 / 60;
@@ -1272,8 +1366,7 @@ function frame(time) {
     if (devFrameTimes.length > 6000) devFrameTimes.shift();
   }
   watchFluency(seconds);
-  gameAudio.mood(state.phase === "lost" ? "silent" : state.phase !== "running" ? "calm"
-    : state.enemies.some(enemy => ENEMIES[enemy.type].boss) ? "boss" : "battle");
+  describeScene(time);
   accumulator += Math.min(seconds, 0.05) * speedMultiplier;
   while (accumulator >= step) {
     update(step);

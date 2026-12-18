@@ -79,6 +79,7 @@ test('modo infinito completo y reporte de calidad', async ({ page }) => {
     if (state.fps?.p1 == null || state.fps.p1 < 30) await fail(`FPS percentil 1 inferior a 30: ${state.fps?.p1?.toFixed(1) ?? 'sin muestras'}`);
     const overlay = page.locator('#result-overlay');
     if (!await overlay.isVisible() || !await page.locator('#start').isDisabled() || !await page.locator('#pause').isDisabled() || !await page.locator('#speed').isDisabled()) await fail('Estado final o controles incorrectos');
+    await expect(page.locator('#result-breaches')).toContainText(/Oleada 10 · Fugas por entrada · (Norte|Sur)/);
     await expect(page.locator('#result-detail')).toHaveText(new RegExp(`Oleadas defendidas: ${state.wave - 1} · Récord: \\d+`));
     await page.locator('#result-retry').click();
     if (await overlay.isVisible() || (await page.evaluate(() => window.__bastion.getState().result)) !== 'ready') await fail('Reintento incorrecto');

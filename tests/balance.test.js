@@ -444,3 +444,32 @@ test('un guardado corrupto o de otra versión se ignora', () => {
     expect(sim.run('state.waveIndex')).toBe(0);
   }
 });
+
+test('el resumen distingue entrada, tipo y cantidad, y se reinicia por oleada', () => {
+  const sim = createSimulation();
+  const result = sim.run(`(() => {
+    loadLevel("cumbre");
+    function finish(enemies) {
+      ui.start.handlers.click();
+      state.spawned = state.currentWave.spawns.length;
+      state.enemies = enemies.map(([type, path]) => {
+        const ground = level.routes[path];
+        const route = ENEMIES[type].flying ? ground.flight : ground;
+        return { type, route, distance: route.length, health: 1, maxHealth: 1, ...level.base };
+      });
+      update(1 / 60);
+    }
+    finish([["crow", "peak"], ["wolf", "north"], ["crow", "peak"]]);
+    const mixed = ui["breach-report"].textContent;
+    finish([]);
+    const clean = ui["breach-report"].textContent;
+    finish([["commander", "south"]]);
+    return [mixed, clean, ui["result-breaches"].textContent, state.phase];
+  })()`);
+  expect(Array.from(result)).toEqual([
+    'Oleada 1 · Fugas por entrada · Cumbre: 2 cuervos · Norte: 1 lobo',
+    'Oleada 2 · Defensa intacta',
+    'Oleada 3 · Fugas por entrada · Sur: 1 señor de la guerra',
+    'lost',
+  ]);
+});

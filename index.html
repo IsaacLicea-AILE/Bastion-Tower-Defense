@@ -72,7 +72,7 @@
             <input id="sound-volume" type="range" min="0" max="100" value="35">
             <button type="button" id="sound-toggle" aria-pressed="false">Silenciar</button>
             <button type="button" id="guide-toggle" aria-expanded="false" aria-controls="guide" title="Qué hace cada enemigo y qué torres usar (tecla G)">📖 Guía</button>
-            <button type="button" id="music-toggle" aria-pressed="true" title="Cambia el estilo de la música: balada, trovador o sin música">Música: balada</button>
+            <button type="button" id="music-toggle" aria-pressed="true" title="Música de fondo">Música: sí</button>
             <button type="button" id="effects-toggle" aria-pressed="false" title="Reduce partículas y números de daño si el juego va lento">Efectos: completos</button>
           </div>
         </div>
@@ -121,6 +121,7 @@
             <div class="result-card">
               <h2 id="result-title"></h2>
               <p id="result-detail"></p>
+              <p id="result-breaches"></p>
               <button type="button" id="result-retry">Reintentar</button>
               <button type="button" id="result-new">Nueva partida</button>
             </div>
@@ -134,6 +135,7 @@
           <h2 id="phase">Prepara la defensa</h2>
           <p id="remaining"></p>
           <p id="lineup"></p>
+          <p id="breach-report" hidden></p>
           <p id="wave-warning" class="wave-warning" hidden role="status"></p>
           <p id="best-score" hidden></p>
           <p id="level-tip" class="hint" hidden></p>
@@ -152,6 +154,7 @@
         <div class="workshop">
           <h3>Construcción</h3>
           <p class="hint" id="build-hint"></p>
+          <p class="hint">Cobertura: línea continua en tierra, discontinua en el aire. El violeta indica ralentización; los arietes son inmunes.</p>
           <p id="message" class="message" role="status"></p>
         </div>
       </aside>

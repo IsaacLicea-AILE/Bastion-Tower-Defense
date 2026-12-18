@@ -1,5 +1,25 @@
 # Cambios
 
+## Cobertura al construir o mover
+
+La vista previa recorta los caminos terrestres y las rutas de vuelo al alcance efectivo de cada torre. Al mover una torre conserva su nivel, especialización y bonificaciones, incluso si se arrastra sobre otra para intercambiarlas.
+
+## Resumen de fugas
+
+Al cerrar cada oleada se muestran las fugas por entrada y tipo de enemigo, o «Defensa intacta». Las rutas afectadas se resaltan dos segundos, con línea discontinua para los voladores. El resumen también aparece en la derrota y se guarda entre oleadas.
+
+## Dirección de sonido «guardia de frontera»
+
+Se rehízo el audio siguiendo un encargo de diseño de sonido (resumen y estado en `docs/AUDIO.md`).
+
+- **Música:** suite de 32 compases en re dórico, 4/4 y 88 BPM, con el motivo del castillo re–la–sol–mi. Laúd de cuerdas de tripa, flauta en registro medio y viola grave. Las capas de oleada, presión alta y jefe entran y salen sin cortar la melodía; cada familia de oleada (lobos, escudos, aérea, asedio) y cada jefe añade su variación. El tempo no cambia con la velocidad del juego. Al perder: silencio, la viola retoma el motivo, responde el laúd y todo se apaga.
+- **Torres:** cada una tiene su firma, con lanzamiento e impacto separados y tres variantes. Suenan distinto la bombarda y la culebrina, el racimo de la catapulta, el virote que perfora un escudo, el proyectil que un escudo detiene y el golpe contra un ariete.
+- **Enemigos:** señales de grupo (pisadas, patas, galope, alas, rueda del ariete) según quién esté en el campo, ráfaga de alas al entrar una bandada y voces tácticas: el monje al curar, la torre que un zapador deja muda y su recuperación, y la entrada de cada jefe.
+- **Decisiones:** sonidos propios para seleccionar, construir, mover, mejorar, vender, reforzar y enviar la oleada (el cuerno recibe la respuesta de un graznido o de la manada).
+- **Mezcla por prioridad:** el golpe en el portón abre un hueco breve en la música y la artillería; la Ira del Rey tiene cetro, vacío, onda de bronce e impacto colectivo. Ambiente de viento, bandera y agua durante la preparación.
+- **Corregido:** un fallo que colaba chasquidos fuertes al azar en sonidos programados con retraso, y clics de volumen errático.
+- El botón de música vuelve a ser «Música: sí/no».
+
 ## Efectos sin «sonido de liga» y segundo estilo de música
 
 - Los disparos, impactos y voces de enemigos ya no usan tonos que bajan de afinación (sonaban a elástico): ahora son chasquidos, golpes y silbidos hechos con ruido filtrado.

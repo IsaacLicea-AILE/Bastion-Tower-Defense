@@ -25,7 +25,7 @@ Solo es necesario si tu navegador restringe los archivos locales:
 
 | Control | Acción |
 |---|---|
-| Ratón sobre una casilla libre | Muestra el alcance de la torre elegida. Haz clic para construir. |
+| Ratón sobre una casilla libre | Ilumina los tramos al alcance desde esa casilla. La línea continua marca tierra y la discontinua, vuelo. El campanario muestra en violeta dónde ralentiza a los enemigos, salvo a los arietes. Haz clic para construir. |
 | `1` a `8` | Elige una torre disponible según la oleada. |
 | Clic o clic derecho en una torre | Abre su menú: mejorar, elegir especialización, cambiar objetivo o vender. Clic fuera o `Esc` lo cierra. |
 | Arrastrar una torre | La reubica gratis durante la preparación. Si la sueltas sobre otra torre, se intercambian. |
@@ -36,7 +36,7 @@ Solo es necesario si tu navegador restringe los archivos locales:
 | **📖 Guía** o `G` | Qué hace cada enemigo y qué torres conviene usar contra él. |
 | **Ira del Rey** | Desde la oleada 20, una vez por oleada: aniquila a los enemigos con la mitad de vida o menos y quita la mitad de la vida al resto, jefes incluidos. Cuesta 200 de oro en la 20 y un 4 % más en cada oleada. |
 | **Volumen**, **Silenciar** | Ajustan el sonido. Se recuerdan entre partidas. |
-| **Música** | Cambia el estilo de la música: balada, trovador o sin música. |
+| **Música: sí/no** | Activa o apaga la música (los efectos siguen sonando). |
 | **Efectos** | Alterna entre efectos completos y reducidos si el juego va lento. |
 | `F3` | Muestra u oculta los FPS. |
 

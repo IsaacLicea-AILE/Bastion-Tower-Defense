@@ -31,8 +31,8 @@ function createSimulation(initialRecords = {}) {
     },
     performance: { now: () => 0 },
     requestAnimationFrame() {},
-    battlefield: { terrain() {}, water() {}, king() {}, gate() {}, tower() {}, enemy() {}, healthBar() {} },
-    gameAudio: { unlock() {}, play() {}, mood() {} },
+    battlefield: { terrain() {}, water() {}, king() {}, gate() {}, tower() {}, enemy() {}, healthBar() {}, coverage() {} },
+    gameAudio: { unlock() {}, play() {}, scene() {} },
     fx: { shot() {}, bell() {}, smite() {}, death() {}, step() {}, draw() {}, reset() {}, setReduced() {}, reduced: false, counts: () => ({}) },
     localStorage: {
       getItem: key => records.get(key) ?? null,
