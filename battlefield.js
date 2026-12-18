@@ -40,20 +40,7 @@ const battlefield = (() => {
       }
     }
 
-    for (const [column, row] of blocked) {
-      ctx.fillStyle = theme === "river" ? "#204c62" : "#293438";
-      ctx.fillRect(column - 1, row - 1, 1, 1);
-      ctx.strokeStyle = theme === "river" ? "#70a1a654" : "#6d797855";
-      ctx.lineWidth = 0.04;
-      for (let stripe = 0; stripe < 3; stripe++) {
-        const x = column - 0.8 + stripe * 0.27;
-        const y = row - 0.82 + ((row + stripe) % 3) * 0.21;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + 0.14, y + 0.13);
-        ctx.stroke();
-      }
-    }
+    drawWater(ctx, blocked);
 
     ctx.beginPath();
     for (const route of routes) {
@@ -98,25 +85,140 @@ const battlefield = (() => {
     ctx.restore();
   }
 
+  // Agua: las casillas bloqueadas vecinas se funden en estanques con orilla, reflejos, ondas y nenúfares.
+  function drawWater(ctx, blocked) {
+    const wet = new Set(blocked.map(([column, row]) => `${column},${row}`));
+    const has = (column, row) => wet.has(`${column},${row}`);
+    const outline = (column, row, grow) => {
+      const up = has(column, row - 1), down = has(column, row + 1), left = has(column - 1, row), right = has(column + 1, row);
+      const r = 0.3 + grow;
+      const x = column - 1 - (left ? 0 : grow), y = row - 1 - (up ? 0 : grow);
+      const w = 1 + (left ? 0 : grow) + (right ? 0 : grow), h = 1 + (up ? 0 : grow) + (down ? 0 : grow);
+      const radii = [up || left ? 0 : r, up || right ? 0 : r, down || right ? 0 : r, down || left ? 0 : r];
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, w, h, radii); else ctx.rect(x, y, w, h);
+    };
+    // Orilla: tierra oscura húmeda y un borde de arena clara.
+    for (const [grow, color] of [[0.09, "#141d18"], [0.055, "#8c8263"], [0.02, "#c9bc8f"]]) {
+      ctx.fillStyle = color;
+      for (const [column, row] of blocked) { outline(column, row, grow); ctx.fill(); }
+    }
+    // Un solo degradado para todo el tablero: las casillas vecinas no muestran costura.
+    const depth = ctx.createLinearGradient(0, 0, 12, 8);
+    depth.addColorStop(0, "#3f8fb3");
+    depth.addColorStop(1, "#286a96");
+    ctx.fillStyle = depth;
+    for (const [column, row] of blocked) {
+      outline(column, row, -0.035);
+      ctx.fill();
+      if (has(column + 1, row)) ctx.fillRect(column - 0.06, row - 0.965, 0.12, 0.93);
+      if (has(column, row + 1)) ctx.fillRect(column - 0.965, row - 0.06, 0.93, 0.12);
+    }
+    ctx.lineCap = "round";
+    for (const [column, row] of blocked) {
+      const seed = column * 31 + row * 17;
+      // Zona profunda y reflejo del cielo.
+      ctx.fillStyle = "#163f6340";
+      ctx.beginPath(); ctx.ellipse(column - 0.45, row - 0.42, 0.3, 0.2, 0.3, 0, Math.PI * 2); ctx.fill();
+      // Ondas: pequeños arcos claros.
+      for (let i = 0; i < 4; i++) {
+        const x = column - 0.86 + ((seed * (i + 3) * 7) % 62) / 100;
+        const y = row - 0.84 + ((seed * (i + 5) * 11) % 66) / 100;
+        const w = 0.09 + ((seed + i * 13) % 7) / 100;
+        ctx.strokeStyle = i % 2 ? "#d9f3ff8c" : "#a9dcf070";
+        ctx.lineWidth = 0.022;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + w / 2, y - 0.045, x + w, y);
+        ctx.quadraticCurveTo(x + w * 1.5, y + 0.045, x + w * 2, y);
+        ctx.stroke();
+      }
+      // Destellos.
+      for (let i = 0; i < 2; i++) circle(ctx, column - 0.8 + ((seed * (i + 2) * 13) % 60) / 100, row - 0.8 + ((seed * (i + 4) * 5) % 60) / 100, 0.014, "#ffffffb0");
+      // Nenúfar con flor en algunas casillas.
+      if (seed % 3 === 0) {
+        const x = column - 0.7 + (seed % 40) / 100, y = row - 0.3 - (seed % 30) / 100;
+        ctx.fillStyle = "#1c3f2c";
+        ctx.beginPath(); ctx.arc(x + 0.01, y + 0.012, 0.085, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#4f9a52";
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, 0.08, 0.5, Math.PI * 2 + 0.05); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "#2f6e3a"; ctx.lineWidth = 0.012;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 0.06, y - 0.03); ctx.stroke();
+        if (seed % 2 === 0) { circle(ctx, x - 0.02, y - 0.01, 0.028, "#f6d7e6"); circle(ctx, x - 0.02, y - 0.01, 0.012, "#f2c14e"); }
+      }
+      // Juncos en la orilla de algunas casillas.
+      if (seed % 4 === 1 && !has(column, row + 1)) {
+        for (let i = 0; i < 3; i++) {
+          const x = column - 0.3 + i * 0.07, top = row - 0.2 - i % 2 * 0.06;
+          ctx.strokeStyle = "#5c7a3a"; ctx.lineWidth = 0.02;
+          ctx.beginPath(); ctx.moveTo(x, row - 0.03); ctx.quadraticCurveTo(x + 0.02, row - 0.12, x + 0.01, top); ctx.stroke();
+          ctx.strokeStyle = "#6b4a2b"; ctx.lineWidth = 0.035;
+          ctx.beginPath(); ctx.moveTo(x + 0.01, top); ctx.lineTo(x + 0.012, top + 0.06); ctx.stroke();
+        }
+      }
+    }
+  }
+
+  // Castillo visto de frente: dos torreones con tejado, muralla almenada, torre del homenaje con estandarte y portón con rastrillo.
   function gate(ctx, x, y) {
     ctx.save();
-    ctx.translate(x, y);
-    ctx.fillStyle = "#1a221e";
-    ctx.fillRect(-0.43, -0.36, 0.90, 0.80);
-    ctx.fillStyle = "#86958b";
-    ctx.fillRect(-0.22, -0.35, 0.45, 0.73);
-    ctx.fillStyle = "#26372f";
-    ctx.fillRect(-0.15, -0.19, 0.31, 0.49);
-    for (const offset of [-0.42, 0.22]) {
-      ctx.fillStyle = "#495d53";
-      ctx.fillRect(offset, -0.41, 0.21, 0.84);
-      ctx.fillStyle = "#b3bba2";
-      for (let row = 0; row < 4; row++) ctx.fillRect(offset, -0.40 + row * 0.22, 0.20, 0.08);
+    ctx.translate(x - 0.09, y + 0.02);
+    ctx.scale(1.18, 1.18);
+    const STONE = "#a9a394", STONE_DARK = "#7f7a6e", STONE_LIGHT = "#c9c3b2", ROOF = "#a8402f", ROOF_DARK = "#7c2c22";
+    ctx.fillStyle = "#0b100e88";
+    ctx.beginPath(); ctx.ellipse(0, 0.44, 0.52, 0.09, 0, 0, Math.PI * 2); ctx.fill();
+    const battlements = (left, top, width, count, height, fill) => {
+      const step = width / (count * 2 - 1);
+      for (let i = 0; i < count; i++) box(ctx, left + i * step * 2, top - height, step, height + 0.01, fill, OUT, 0.016);
+    };
+    const bricks = (left, top, width, height) => {
+      ctx.strokeStyle = "#5d584e70"; ctx.lineWidth = 0.008;
+      for (let row = 1; row * 0.075 < height; row++) {
+        const yy = top + row * 0.075;
+        ctx.beginPath(); ctx.moveTo(left + 0.01, yy); ctx.lineTo(left + width - 0.01, yy); ctx.stroke();
+        for (let xx = left + (row % 2 ? 0.05 : 0.1); xx < left + width - 0.02; xx += 0.1) {
+          ctx.beginPath(); ctx.moveTo(xx, yy); ctx.lineTo(xx, yy - 0.075); ctx.stroke();
+        }
+      }
+    };
+    // Torre del homenaje, detrás de la muralla.
+    box(ctx, -0.15, -0.4, 0.3, 0.34, STONE_DARK, OUT, 0.02);
+    bricks(-0.15, -0.4, 0.3, 0.34);
+    battlements(-0.17, -0.4, 0.34, 3, 0.06, STONE_DARK);
+    box(ctx, -0.025, -0.3, 0.05, 0.1, "#1c1a17", null);
+    line(ctx, 0, -0.46, 0, -0.68, "#4a3a28", 0.022);
+    poly(ctx, [0.01, -0.68, 0.2, -0.635, 0.13, -0.6, 0.2, -0.555, 0.01, -0.56], "#c2443a", OUT, 0.014);
+    disc(ctx, 0.075, -0.618, 0.022, "#f2c14e", null);
+    // Muralla con almenas.
+    box(ctx, -0.3, -0.1, 0.6, 0.55, STONE, OUT, 0.022);
+    bricks(-0.3, -0.1, 0.6, 0.55);
+    battlements(-0.3, -0.1, 0.6, 5, 0.065, STONE);
+    // Portón: arco de piedra, hueco oscuro, puertas de madera y rastrillo.
+    shape(ctx, STONE_LIGHT, () => { ctx.moveTo(-0.17, 0.45); ctx.lineTo(-0.17, 0.16); ctx.arc(0, 0.16, 0.17, Math.PI, 0); ctx.lineTo(0.17, 0.45); ctx.closePath(); }, OUT, 0.018);
+    shape(ctx, "#1a1512", () => { ctx.moveTo(-0.125, 0.45); ctx.lineTo(-0.125, 0.17); ctx.arc(0, 0.17, 0.125, Math.PI, 0); ctx.lineTo(0.125, 0.45); ctx.closePath(); }, null);
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(-0.125, 0.45); ctx.lineTo(-0.125, 0.17); ctx.arc(0, 0.17, 0.125, Math.PI, 0); ctx.lineTo(0.125, 0.45); ctx.closePath(); ctx.clip();
+    box(ctx, -0.125, 0.2, 0.25, 0.25, "#6b4a2b", null);
+    for (let i = -2; i <= 2; i++) line(ctx, i * 0.05, 0.04, i * 0.05, 0.45, i === 0 ? "#2a1c10" : "#4a321c", i === 0 ? 0.016 : 0.008);
+    for (let i = -2; i <= 2; i++) line(ctx, i * 0.05 + 0.025, 0.04, i * 0.05 + 0.025, 0.25, "#3b3f42", 0.014);
+    for (const yy of [0.1, 0.17, 0.24]) line(ctx, -0.13, yy, 0.13, yy, "#3b3f42", 0.014);
+    ctx.restore();
+    disc(ctx, -0.03, 0.34, 0.012, "#d9b45a", null);
+    disc(ctx, 0.03, 0.34, 0.012, "#d9b45a", null);
+    // Torreones laterales con tejado cónico y banderín.
+    for (const side of [-1, 1]) {
+      const left = side < 0 ? -0.5 : 0.27;
+      box(ctx, left, -0.26, 0.23, 0.71, STONE_LIGHT, OUT, 0.022);
+      bricks(left, -0.26, 0.23, 0.71);
+      box(ctx, left + (side < 0 ? 0.17 : 0), -0.26, 0.06, 0.71, "#00000022", null);
+      battlements(left - 0.02, -0.26, 0.27, 3, 0.06, STONE_LIGHT);
+      poly(ctx, [left - 0.035, -0.31, left + 0.115, -0.58, left + 0.265, -0.31], ROOF, OUT, 0.02);
+      poly(ctx, [left + 0.115, -0.58, left + 0.265, -0.31, left + 0.16, -0.31], ROOF_DARK, null);
+      line(ctx, left + 0.115, -0.58, left + 0.115, -0.7, "#4a3a28", 0.016);
+      poly(ctx, [left + 0.12, -0.7, left + 0.12 + side * 0.11, -0.675, left + 0.12, -0.65], "#f2c14e", OUT, 0.012);
+      shape(ctx, "#1c1a17", () => { ctx.moveTo(left + 0.09, 0.02); ctx.lineTo(left + 0.09, -0.07); ctx.arc(left + 0.115, -0.07, 0.025, Math.PI, 0); ctx.lineTo(left + 0.14, 0.02); ctx.closePath(); }, null);
+      box(ctx, left + 0.1, 0.2, 0.03, 0.1, "#1c1a17", null);
     }
-    ctx.fillStyle = "#c5a777";
-    ctx.fillRect(-0.031, -0.45, 0.06, 0.66);
-    ctx.fillStyle = "#b1543d";
-    ctx.fillRect(-0.023, -0.40, 0.23, 0.16);
     ctx.restore();
   }
 

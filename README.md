@@ -1,6 +1,6 @@
 # Bastión
 
-Juego de defensa de torres (tower defense) medieval que se juega en el navegador. Defiende la base en la **Guardia infinita**: ocho torres, once tipos de enemigos, jefes cada cinco oleadas, bendiciones y la Ira del Rey.
+Juego de defensa de torres (tower defense) medieval que se juega en el navegador. Defiende la base en la **Guardia infinita**: tres mapas, ocho torres, once tipos de enemigos, jefes cada cinco oleadas, bendiciones y la Ira del Rey.
 
 Está hecho con HTML, CSS y JavaScript sobre Canvas, sin dependencias ni compilación. Todo el arte, la música y los sonidos se generan por código: no hay imágenes ni audio de terceros.
 
@@ -28,7 +28,8 @@ Solo es necesario si tu navegador restringe los archivos locales:
 | Ratón sobre una casilla libre | Muestra el alcance de la torre elegida. Haz clic para construir. |
 | `1` a `8` | Elige una torre disponible según la oleada. |
 | Clic o clic derecho en una torre | Abre su menú: mejorar, elegir especialización, cambiar objetivo o vender. Clic fuera o `Esc` lo cierra. |
-| Arrastrar una torre | La reubica gratis durante la preparación. |
+| Arrastrar una torre | La reubica gratis durante la preparación. Si la sueltas sobre otra torre, se intercambian. |
+| **Cambiar de mapa** | Vuelve al selector de mapas. Cada mapa guarda su partida y su récord. |
 | **Enviar oleada** | Inicia la siguiente oleada cuando decidas. |
 | **Pausar** o `Espacio` | Detiene o reanuda el combate. |
 | **Velocidad** o `F` | Cambia entre ×1, ×2 y ×3. |

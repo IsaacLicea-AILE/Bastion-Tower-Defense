@@ -87,6 +87,9 @@ test('modo infinito completo y reporte de calidad', async ({ page }) => {
     await page.evaluate(() => { window.__bastion.startLevel(); window.__bastion.placeTower('catapult', 8, 4); window.__bastion.skipToWave(3); });
     await page.locator('#reinforce').click();
     await page.reload();
+    await expect(page.locator('.map-card')).toHaveCount(3);
+    await page.locator('.map-card.current').click();
+    await expect(page.locator('#map-picker')).toBeHidden();
     await expect(page.locator('#resume-overlay')).toBeVisible();
     await expect(page.locator('#resume-detail')).toContainText('Oleada 3');
     await page.locator('#resume-continue').click();
@@ -94,8 +97,28 @@ test('modo infinito completo y reporte de calidad', async ({ page }) => {
     await expect(page.locator('#wave-number')).toHaveText('3 · Infinito');
     await expect(page.locator('#health')).toHaveText('6 / 7');
     await page.reload();
+    await expect(page.locator('.map-card')).toHaveCount(3);
+    await page.locator('.map-card.current').click();
+    await expect(page.locator('#map-picker')).toBeHidden();
     await page.locator('#resume-new').click();
     await expect(page.locator('#wave-number')).toHaveText('1 · Infinito');
+
+    // Cambiar de mapa: cada uno con su partida; intercambio de torres arrastrando.
+    await page.evaluate(() => { window.__bastion.placeTower('watch', 8, 4); refreshInterface(); });
+    await page.locator('#change-map').click();
+    await page.locator('.map-card', { hasText: 'Tres pasos de la cumbre' }).click();
+    await expect(page.locator('#map-title')).toHaveText('Tres pasos de la cumbre');
+    await expect(page.locator('#gold')).toHaveText('300');
+    await page.evaluate(() => { window.__bastion.placeTower('watch', 1, 1); window.__bastion.placeTower('catapult', 2, 1); });
+    await page.getByRole('button', { name: 'Seleccionar torre en columna 1, fila 1', exact: true })
+      .dragTo(page.getByRole('button', { name: 'Seleccionar torre en columna 2, fila 1', exact: true }));
+    await expect(page.locator('#message')).toHaveText('Torres intercambiadas sin gastar oro.');
+    await page.locator('#change-map').click();
+    await expect(page.locator('.map-card', { hasText: 'Tres pasos de la cumbre' })).toContainText('Partida guardada');
+    await page.locator('.map-card', { hasText: 'Paso del castillo' }).click();
+    await page.locator('#resume-continue').click();
+    await expect(page.locator('#map-title')).toHaveText('Paso del castillo');
+    await expect(page.locator('#gold')).toHaveText('210');
   } catch (error) {
     await fail(`Ejecución: ${error.message.split('\n')[0]}`);
     throw error;

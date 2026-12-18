@@ -10,6 +10,7 @@ test('efectos visuales con 56 torres en la oleada 30 mantienen el percentil 1 de
   await expect(page.locator('#effects-toggle')).toHaveText('Efectos: completos');
   const towers = await page.evaluate(() => {
     const B = window.__bastion;
+    B.startLevel();
     B.skipToWave(30);
     B.setGold(10000000);
     const types = ['watch', 'catapult', 'ballista', 'bell', 'cannon', 'oil', 'trebuchet', 'harpoon'];

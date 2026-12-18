@@ -142,6 +142,7 @@
           <button type="button" id="start"><span id="start-label">Enviar oleada</span> <span aria-hidden="true">→</span></button>
           <button type="button" id="reset">Reiniciar partida</button>
         </div>
+        <button type="button" id="change-map" class="change-map" title="El progreso de este mapa queda guardado">🗺 Cambiar de mapa</button>
         <div class="playback" aria-label="Ritmo de juego">
           <button type="button" id="pause" disabled>Pausar</button>
           <button type="button" id="speed" title="Cambiar velocidad con F">Velocidad ×1</button>
@@ -168,6 +169,16 @@
       </header>
       <p class="guide-note">Si hay una oleada en curso, el juego se pausa mientras lees.</p>
       <div class="guide-list"></div>
+    </div>
+  </div>
+  <div class="map-overlay" id="map-picker" hidden role="dialog" aria-modal="true" aria-labelledby="map-picker-title">
+    <div class="map-panel">
+      <header class="guide-head">
+        <h3 id="map-picker-title">Elige el campo de batalla</h3>
+        <button type="button" class="guide-close" id="map-picker-close" aria-label="Volver a la partida">✕</button>
+      </header>
+      <p class="guide-note">Cada mapa guarda su propia partida y su propio récord.</p>
+      <div class="map-list" id="map-list"></div>
     </div>
   </div>
 </body>

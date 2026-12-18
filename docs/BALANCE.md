@@ -66,3 +66,13 @@ El récord se guarda en `bastion.infinito.v<BALANCE_VERSION>.oleadas`. Cambia `B
 ## Venta y nivel 4
 
 Vender devuelve el 85 % (`SELL_REFUND`) y el nivel 4 cuesta `3 × base + 25 × torres ya en nivel 4` (`ELITE_STEP`; antes 65). Se cambió tras una partida real en la oleada 68 con las 56 casillas en nivel 4: no quedaba en qué gastar el oro y sustituir torres para una oleada aérea era inasequible. Con estos valores la estrategia mixta del bot llega a la oleada 44 (semilla 42) y 40 (semilla 17).
+
+## Mapas
+
+| Mapa | Dificultad | Oro inicial | Bot mixto (semillas 42 / 17) |
+| --- | --- | ---: | --- |
+| Valle del molino (`valle`) | Fácil | 245 | oleadas 57 / 58 |
+| Paso del castillo (`infinito`) | Normal | 245 | oleadas 44 / 40 |
+| Tres pasos de la cumbre (`cumbre`) | Difícil | 300 | oleadas 38 / 36 |
+
+En mapas con una tercera ruta, `endlessWave` añade por ella un grupo igual al de flanco. Fuera del mapa original el bot no usa apertura fija: construye donde más camino queda a su alcance, así que las cifras entre mapas son orientativas. `node -e "require('./tests/endless-plan.cjs')('mixed', 42, 150, 'cumbre')"` repite la medición.

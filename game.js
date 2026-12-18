@@ -23,7 +23,10 @@ const LATE_GOLD = { after: 30, perWave: 0.05 };
 const lateGold = () => 1 + LATE_GOLD.perWave * Math.max(0, state.waveIndex + 1 - LATE_GOLD.after);
 // Súbela cuando cambie el balance: el récord guardado de una versión anterior deja de contar.
 const BALANCE_VERSION = 3;
-const RECORD_KEY = `bastion.infinito.v${BALANCE_VERSION}.oleadas`;
+// Cada mapa tiene su récord y su partida guardada. El mapa original conserva las claves de siempre.
+const recordKey = (id = level.id) => `bastion.${id}.v${BALANCE_VERSION}.oleadas`;
+const saveKey = (id = level.id) => `bastion.partida.v${BALANCE_VERSION}` + (id === "infinito" ? "" : `.${id}`);
+const MAP_KEY = "bastion.mapa";
 
 const TOWERS = {
   watch: { name: "Torre vigía", cost: 35, range: 2.1, damage: 16, interval: 0.48 },
@@ -134,40 +137,41 @@ let cell = canvas.width / RULES.columns;
 const ui = Object.fromEntries(
   [...Object.keys(TOWERS).map(type => `price-${type}`), "gold", "health", "wave-number", "phase", "remaining", "lineup", "build-hint",
     "message", "sites", "placement-tools", "placement-selection", "cancel-move",
-    "reinforce", "blessings", "bless-damage", "bless-gold", "bless-range", "bless-damage-count", "bless-gold-count", "bless-range-count", "wave-warning", "bless-power", "bless-haste", "bless-mend", "bless-power-count", "bless-haste-count", "bless-mend-count", "tower-menu-icon", "target-mode", "branch-a", "branch-b", "remove-tower", "upgrade-tower", "tower-watch", "tower-catapult", "tower-ballista", "tower-bell", "tower-cannon", "tower-oil", "tower-harpoon", "tower-trebuchet", "balance-harpoon", "balance-trebuchet", "best-score", "start", "start-label", "reset",
+    "reinforce", "blessings", "bless-damage", "bless-gold", "bless-range", "bless-damage-count", "bless-gold-count", "bless-range-count", "wave-warning", "map-picker", "map-list", "map-picker-close", "change-map", "bless-power", "bless-haste", "bless-mend", "bless-power-count", "bless-haste-count", "bless-mend-count", "tower-menu-icon", "target-mode", "branch-a", "branch-b", "remove-tower", "upgrade-tower", "tower-watch", "tower-catapult", "tower-ballista", "tower-bell", "tower-cannon", "tower-oil", "tower-harpoon", "tower-trebuchet", "balance-harpoon", "balance-trebuchet", "best-score", "start", "start-label", "reset",
     "wrath", "resume-overlay", "resume-detail", "resume-continue", "resume-new", "map-title", "entrance-label", "level-tip", "pause", "speed", "frame-rate", "result-overlay", "result-title", "result-detail", "result-retry", "result-new", "balance-watch", "balance-catapult", "balance-ballista", "balance-bell", "balance-cannon", "balance-oil"]
     .map(id => [id, document.getElementById(id)]),
 );
 
 let level = levels[0];
+try { level = levels.find(item => item.id === localStorage.getItem(MAP_KEY)) ?? levels[0]; } catch { /* Mapa por defecto. */ }
 let state = newGame();
 let endlessBest = readRecord();
 
 // Partida guardada: se escribe sola durante la preparación de cada oleada (fase "ready").
 // Si se cierra a mitad de una oleada, al continuar se vuelve al inicio de esa oleada.
-const SAVE_KEY = `bastion.partida.v${BALANCE_VERSION}`;
-let pendingSave = readSave();
-if (pendingSave && pendingSave.waveIndex === 0 && pendingSave.towers.length === 0) pendingSave = null; // Nada que continuar.
+let pendingSave = null;
 let autosave = false;
 let checkpoint = null; // Estado al inicio de la oleada en curso: se vuelve a él tras perder.
 
-function readSave() {
+function readSave(id = level.id) {
   try {
-    const data = JSON.parse(localStorage.getItem(SAVE_KEY));
-    return validSave(data) ? data : null;
+    const data = JSON.parse(localStorage.getItem(saveKey(id)));
+    // Una partida sin oleadas ni torres no tiene nada que continuar.
+    return validSave(data, id) && (data.waveIndex > 0 || data.towers.length > 0) ? data : null;
   } catch {
     return null;
   }
 }
 
-function validSave(data) {
+function validSave(data, id = level.id) {
+  const siteCount = (levels.find(item => item.id === id) ?? level).sites.length;
   const count = n => Number.isSafeInteger(n) && n >= 0;
   if (!data || data.version !== BALANCE_VERSION || !Array.isArray(data.towers)) return false;
   if (![data.gold, data.seed, data.waveIndex, data.reinforcements].every(count)) return false;
   if (!Number.isSafeInteger(data.health) || data.health < 1 || data.health > RULES.maxHealth) return false;
   const sites = new Set();
   return data.towers.every(t => t && TOWERS[t.type] && Number.isSafeInteger(t.site) && t.site >= 0 &&
-    t.site < levels[0].sites.length && !sites.has(t.site) && sites.add(t.site) &&
+    t.site < siteCount && !sites.has(t.site) && sites.add(t.site) &&
     Number.isSafeInteger(t.rank) && t.rank >= 1 && t.rank <= 4 && (t.branch === null || t.branch === 0 || t.branch === 1));
 }
 
@@ -182,12 +186,12 @@ function saveGame() {
     })),
   };
   checkpoint = data;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* Sin almacenamiento, no se guarda. */ }
+  try { localStorage.setItem(saveKey(), JSON.stringify(data)); } catch { /* Sin almacenamiento, no se guarda. */ }
 }
 
 function clearSave() {
   checkpoint = null;
-  try { localStorage.removeItem(SAVE_KEY); } catch { /* Nada que borrar. */ }
+  try { localStorage.removeItem(saveKey()); } catch { /* Nada que borrar. */ }
 }
 
 function restoreGame(data) {
@@ -254,9 +258,9 @@ function newGame() {
   };
 }
 
-function readRecord() {
+function readRecord(id = level.id) {
   try {
-    const saved = Number(localStorage.getItem(RECORD_KEY));
+    const saved = Number(localStorage.getItem(recordKey(id)));
     return Number.isSafeInteger(saved) && saved > 0 ? saved : 0;
   } catch {
     return 0; // Si el navegador restringe el almacenamiento, el récord dura esta sesión.
@@ -335,6 +339,9 @@ function endlessWave(index) {
     { path: flank, enemy: side, count: 6 + Math.min(growth, 20), interval: 0.69, delay: 1 },
     { path: main, enemy: index === 1 ? "raider" : escort, count: 1 + Math.min(Math.floor(index / 4), 9), interval: 1, delay: 4 },
   ];
+  // En mapas con un tercer paso entra por él un grupo extra, tan grande como el de flanco.
+  const third = Object.keys(level.routes).find(name => name !== "north" && name !== "south");
+  if (third) groups.push({ path: third, enemy: side, count: groups[1].count, interval: 0.69, delay: 2 });
   if (theme === "Asedio" && index >= 6) groups.push({ path: flank, enemy: "sapper", count: Math.min(3, Math.floor(index / 6)), interval: 1.4, delay: 3 });
   if ((index + 1) % 5 === 0) groups.push({ path: flank, enemy: ["commander", "dragon", "giant"][Math.floor(index / 5) % 3], count: 1, interval: 1, delay: 8 });
   const wave = prepareWave(groups, main, level.routeNames);
@@ -465,27 +472,42 @@ ui.sites.addEventListener("pointermove", event => {
   const y = Math.floor((event.clientY - rect.top) / rect.height * RULES.rows) + 0.5;
   const target = level.sites.findIndex(site => site.x === x && site.y === y);
   if (towerDrag.target !== null) siteButtons[towerDrag.target].classList.remove("drop-target");
-  towerDrag.target = target >= 0 && !state.towers.has(target) ? target : null;
+  // Se puede soltar en una casilla libre (mover) o sobre otra torre (intercambiar).
+  towerDrag.target = target >= 0 && target !== towerDrag.origin ? target : null;
   if (towerDrag.target !== null) siteButtons[target].classList.add("drop-target");
 });
 
 ui.sites.addEventListener("pointerup", event => {
   if (towerDrag?.id !== event.pointerId) return;
-  const { active, target } = towerDrag;
+  const { active, target, origin: towerDrag_origin } = towerDrag;
   clearDrag();
   if (!active) return;
   ignoreDragClick = true;
-  if (target !== null) {
-    useSite(target);
-  } else {
-    ui.message.textContent = "Elige una casilla libre fuera del camino.";
-  }
+  if (target !== null && state.towers.has(target)) swapTowers(towerDrag_origin, target);
+  else if (target !== null) useSite(target);
+  else ui.message.textContent = "Suelta la torre en una casilla libre o sobre otra torre para intercambiarlas.";
 });
 
 for (const type of ["pointercancel", "lostpointercapture"]) {
   ui.sites.addEventListener(type, event => {
     if (towerDrag?.id === event.pointerId) clearDrag();
   });
+}
+
+// Intercambia dos torres de sitio sin gastar oro (solo durante la preparación).
+function swapTowers(from, to) {
+  if (!canMoveTowers() || from === to) return;
+  const a = state.towers.get(from), b = state.towers.get(to);
+  if (!a || !b) return;
+  Object.assign(a, level.sites[to]);
+  Object.assign(b, level.sites[from]);
+  state.towers.set(to, a);
+  state.towers.set(from, b);
+  selectedTower = null;
+  ui.message.textContent = "Torres intercambiadas sin gastar oro.";
+  gameAudio.play("move");
+  refreshBoardControls();
+  refreshInterface();
 }
 
 function useSite(index) {
@@ -498,7 +520,7 @@ function useSite(index) {
     if (selectedTower === index) cancelMove();
     else selectTower(index);
     return;
-  } else if (selectedTower !== null) {
+  } else if (selectedTower !== null && canMoveTowers()) {
     const tower = state.towers.get(selectedTower);
     Object.assign(tower, level.sites[index]);
     state.towers.delete(selectedTower);
@@ -988,7 +1010,7 @@ function update(seconds) {
     state.nextWave = endlessWave(state.waveIndex + 1);
     if (state.waveIndex > endlessBest) {
       endlessBest = state.waveIndex;
-      try { localStorage.setItem(RECORD_KEY, String(endlessBest)); } catch { /* Récord en memoria. */ }
+      try { localStorage.setItem(recordKey(), String(endlessBest)); } catch { /* Récord en memoria. */ }
     }
     state.phase = "ready";
     state.spawned = 0;
@@ -1048,9 +1070,15 @@ function watchFluency(seconds) {
   }
 }
 
-function loadLevel() {
+function loadLevel(id = level.id) {
   clearDrag();
-  level = levels[0];
+  level = levels.find(item => item.id === id) ?? levels[0];
+  endlessBest = readRecord();
+  pendingSave = readSave();
+  autosave = false;
+  checkpoint = null;
+  ui["resume-overlay"].hidden = true;
+  try { localStorage.setItem(MAP_KEY, level.id); } catch { /* Sin almacenamiento. */ }
   siteButtons = level.sites.map(makeSiteButton);
   ui.sites.replaceChildren(...siteButtons);
   ui["map-title"].textContent = level.name;
@@ -1158,7 +1186,64 @@ for (const type of Object.keys(TOWERS)) {
   holder.replaceChildren(icon);
 }
 
+// ---------- Selector de mapa ----------
+let pausedByPicker = false;
+
+function mapCard(item) {
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = "map-card" + (item.id === level.id ? " current" : "");
+  const thumb = document.createElement("canvas");
+  thumb.width = 360;
+  thumb.height = 240;
+  const pen = thumb.getContext?.("2d");
+  if (pen) {
+    battlefield.terrain(pen, thumb.width / RULES.columns, RULES.columns, RULES.rows,
+      Object.values(item.routes).map(route => route.points), item.theme, item.blocked);
+    pen.save();
+    pen.scale(thumb.width / RULES.columns, thumb.width / RULES.columns);
+    battlefield.gate(pen, item.base.x, item.base.y);
+    pen.restore();
+  }
+  const record = readRecord(item.id);
+  const saved = readSave(item.id);
+  const text = document.createElement("span");
+  text.className = "map-card-text";
+  text.innerHTML = `<strong>${item.name}</strong><em class="map-level map-${item.difficulty === "Fácil" ? "easy" : item.difficulty === "Difícil" ? "hard" : "normal"}">${item.difficulty}</em>` +
+    `<small>${item.summary}</small><small class="map-record">Récord: ${record ? record + " oleadas" : "sin jugar"}` +
+    (saved ? ` · Partida guardada en la oleada ${saved.waveIndex + 1}` : "") + "</small>";
+  card.append(thumb, text);
+  card.addEventListener("click", () => chooseMap(item.id));
+  return card;
+}
+
+function openMapPicker(initial = false) {
+  cancelMove();
+  ui["map-list"].replaceChildren(...levels.map(mapCard));
+  ui["map-picker-close"].hidden = initial;
+  ui["map-picker"].hidden = false;
+  if (state.phase === "running" && !state.paused) { togglePause(); pausedByPicker = true; }
+}
+
+function closeMapPicker() {
+  ui["map-picker"].hidden = true;
+  if (pausedByPicker && state.phase === "running" && state.paused) togglePause();
+  pausedByPicker = false;
+}
+
+function chooseMap(id) {
+  gameAudio.unlock();
+  if (id === level.id && state.phase !== "lost") return closeMapPicker();
+  pausedByPicker = false;
+  ui["map-picker"].hidden = true;
+  loadLevel(id);
+}
+
+ui["change-map"].addEventListener("click", () => openMapPicker());
+ui["map-picker-close"].addEventListener("click", closeMapPicker);
+
 loadLevel();
+openMapPicker(true);
 let previousTime = performance.now();
 let accumulator = 0;
 let sampledTime = 0;
@@ -1202,8 +1287,10 @@ if (devMode) {
   window.__bastion = Object.freeze({
     startLevel(id = "infinito", difficulty = "normal") {
       if (difficulty !== "normal") throw new Error("Solo existe la dificultad normal");
-      if (id !== "infinito") throw new Error(`Nivel desconocido: ${id}`);
-      loadLevel();
+      if (!levels.some(item => item.id === id)) throw new Error(`Nivel desconocido: ${id}`);
+      ui["map-picker"].hidden = true;
+      loadLevel(id);
+      if (pendingSave) chooseResume(false); // En pruebas siempre se empieza una partida nueva.
       devFrameTimes = [];
       devFrameCount = 0;
     },
@@ -1244,7 +1331,7 @@ if (devMode) {
       cancelMove();
       if (state.towers.get(index).rank === rank) throw new Error("No se pudo mejorar la torre");
     },
-    getSave() { return localStorage.getItem(SAVE_KEY); },
+    getSave() { return localStorage.getItem(saveKey()); },
     setResolution(factor) {
       if (!RESOLUTIONS.includes(factor)) throw new Error("Resolución inválida");
       setResolution(factor);

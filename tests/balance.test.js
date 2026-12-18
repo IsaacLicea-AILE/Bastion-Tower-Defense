@@ -281,6 +281,44 @@ test('aviso de preparación, venta al 85 % y nivel 4 más barato', () => {
   expect(r.elite).toBe(35 * 3 + 25 * 2);
 });
 
+test('tres mapas con partida y récord propios, tercer paso e intercambio de torres', () => {
+  const sim = createSimulation();
+  const r = sim.run(`(() => {
+    const out = { maps: levels.map(item => [item.id, item.sites.length, Object.keys(item.routes).length]) };
+    // Todas las rutas son ortogonales y acaban en el mismo portón.
+    out.valid = levels.every(item => Object.values(item.routes).every(route =>
+      route.segments.every(({ start, end }) => start.x === end.x || start.y === end.y) &&
+      route.points.at(-1).x === item.base.x && route.points.at(-1).y === item.base.y));
+    loadLevel("cumbre");
+    out.gold = state.gold;
+    out.paths = [...new Set(endlessWave(4).spawns.map(spawn => spawn.path))].sort();
+    selectTowerType("watch"); useSite(0); selectTowerType("catapult"); useSite(1);
+    const before = [state.towers.get(0).type, state.towers.get(1).type, state.gold];
+    swapTowers(0, 1);
+    const a = state.towers.get(0), b = state.towers.get(1);
+    out.swap = [a.type, b.type, a.x === level.sites[0].x && a.y === level.sites[0].y, b.x === level.sites[1].x, state.gold === before[2]];
+    state.phase = "running"; swapTowers(0, 1); state.phase = "ready";
+    out.locked = state.towers.get(0).type;
+    refreshInterface();
+    out.keys = [localStorage.getItem("bastion.partida.v3.cumbre") !== null, localStorage.getItem("bastion.mapa")];
+    loadLevel("infinito");
+    out.other = [state.towers.size, level.id, pendingSave === null];
+    loadLevel("cumbre");
+    out.back = pendingSave && pendingSave.towers.length;
+    return JSON.stringify(out);
+  })()`);
+  const out = JSON.parse(r);
+  expect(out.maps).toEqual([['infinito', 56, 2], ['valle', out.maps[1][1], 2], ['cumbre', out.maps[2][1], 3]]);
+  expect(out.valid).toBe(true);
+  expect(out.gold).toBe(300);
+  expect(out.paths).toEqual(['north', 'peak', 'south']);
+  expect(out.swap).toEqual(['catapult', 'watch', true, true, true]);
+  expect(out.locked).toBe('catapult');
+  expect(out.keys).toEqual([true, 'cumbre']);
+  expect(out.other).toEqual([0, 'infinito', true]);
+  expect(out.back).toBe(2);
+});
+
 test('bendiciones nuevas y oro extra desde la oleada 31', () => {
   const sim = createSimulation();
   const r = sim.run(`(() => {

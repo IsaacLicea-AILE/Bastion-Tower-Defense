@@ -3,8 +3,8 @@
 const { createSimulation } = require("./simulation.cjs");
 
 // Se ejecuta dentro de la misma máquina virtual que el juego.
-function defend(strategy, seed, limit) {
-  loadLevel();
+function defend(strategy, seed, limit, map) {
+  loadLevel(map);
   state.seed = seed;
   state.currentWave = endlessWave(0);
   state.nextWave = endlessWave(1);
@@ -31,7 +31,7 @@ function defend(strategy, seed, limit) {
       useSite(index);
       if (state.towers.get(index)?.type !== type) throw Error("Compra inválida: " + type);
     }
-    if (!cannons && strategy !== "spend") {
+    if (!cannons && strategy !== "spend" && map === "infinito") {
       while (openingIndex < opening.length) {
         const [type, col, row] = opening[openingIndex];
         if (!available(type) || buildCost(type) > state.gold) break;
@@ -41,7 +41,9 @@ function defend(strategy, seed, limit) {
     }
     const sites = level.sites.map((site, index) => index).filter(index => !state.towers.has(index));
     sites.sort((a, b) => {
-      const distance = i => Math.hypot(level.sites[i].x - 8, level.sites[i].y - 4.5);
+      // En el mapa original, cerca del cruce; en los demás, la casilla con más camino a su alcance.
+      const cover = i => -level.sites.filter(() => false).length - Object.values(level.routes).reduce((sum, route) => { let n = 0; for (let d = 0; d < route.length; d += 0.5) { const p = positionAt(route, d); if (Math.hypot(p.x - level.sites[i].x, p.y - level.sites[i].y) <= 2.4) n++; } return sum + n; }, 0);
+      const distance = map === "infinito" ? i => Math.hypot(level.sites[i].x - 8, level.sites[i].y - 4.5) : cover;
       return distance(a) - distance(b);
     });
     while (true) {
@@ -52,7 +54,7 @@ function defend(strategy, seed, limit) {
       }
       for (const type of cannons ? ["cannon"] : order) {
         if (!sites.length || !available(type)) continue;
-        if (strategy !== "spend" && !cannons && openingIndex < opening.length) continue;
+        if (strategy !== "spend" && !cannons && map === "infinito" && openingIndex < opening.length) continue;
         const copies = [...state.towers.values()].filter(tower => tower.type === type).length;
         options.push({ cost: buildCost(type), priority: copies + 1, type });
       }
@@ -79,7 +81,7 @@ function defend(strategy, seed, limit) {
   return history;
 }
 
-module.exports = function runStrategy(strategy, seed = 42, limit = 35) {
+module.exports = function runStrategy(strategy, seed = 42, limit = 35, map = "infinito") {
   const sim = createSimulation();
-  return sim.run("(" + defend.toString() + ")(" + [JSON.stringify(strategy), seed, limit].join(",") + ")");
+  return sim.run("(" + defend.toString() + ")(" + [JSON.stringify(strategy), seed, limit, JSON.stringify(map)].join(",") + ")");
 };

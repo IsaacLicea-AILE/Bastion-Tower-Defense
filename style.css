@@ -415,3 +415,25 @@ button:focus-visible, input:focus-visible { outline: 2px solid #ffdc8d; outline-
 
 /* Aviso de preparación según la oleada que viene. */
 .wave-warning { margin-top: 6px; padding: 7px 9px; border: 1px solid #c98a3a; border-left-width: 4px; border-radius: 8px; background: #3a2a14; color: #ffe0a8; font-size: .8rem; line-height: 1.35; }
+
+/* Selector de mapa */
+.map-overlay { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: #0a1413e6; padding: 2vh 2vw; }
+.map-overlay[hidden] { display: none; }
+.map-panel { width: min(1080px, 96vw); max-height: 94vh; overflow: auto; background: var(--panel); border: 1px solid var(--accent-deep); border-radius: 14px; box-shadow: 0 20px 60px #000a; }
+.map-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 14px 18px 20px; }
+.map-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; background: var(--panel-deep); border: 1px solid #ffffff1c; border-radius: 12px; color: #f1eadb; cursor: pointer; transition: transform .12s, border-color .12s, box-shadow .12s; }
+.map-card:hover, .map-card:focus-visible { transform: translateY(-3px); border-color: var(--accent); box-shadow: 0 10px 24px #0008; }
+.map-card.current { border-color: #b79965; }
+.map-card canvas { width: 100%; height: auto; display: block; }
+.map-card-text { display: grid; gap: 5px; padding: 12px 14px 14px; }
+.map-card-text strong { font: 600 1.12rem var(--display); color: var(--accent); }
+.map-card-text small { color: #d8d2c2; font-size: .8rem; line-height: 1.35; }
+.map-card-text .map-record { color: var(--muted); }
+.map-level { justify-self: start; font-style: normal; font-size: .72rem; font-weight: 700; padding: 1px 9px; border-radius: 999px; }
+.map-easy { background: #2f5a3d; color: #d6f5dc; }
+.map-normal { background: #5a4a26; color: #ffe6b0; }
+.map-hard { background: #6a2f2a; color: #ffd9d2; }
+.change-map { width: 100%; margin-top: 8px; padding: .5rem; border: 1px solid var(--stroke); border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; }
+.change-map:hover { color: #fff; border-color: var(--accent); }
+.sites.dragging .site.drop-target.occupied { outline: 2px dashed #ffd36b; outline-offset: -3px; }
+@media (max-width: 800px) { .map-list { grid-template-columns: 1fr; } }
