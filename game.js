@@ -14,10 +14,44 @@ const WRATH_FLASH = 1.6;
 // Vender devuelve este porcentaje de lo invertido. El nivel 4 cuesta 3 × base + ELITE_STEP por cada torre que ya lo tiene.
 const SELL_REFUND = 0.85;
 const ELITE_STEP = 25;
-// Bendiciones: una por jefe derrotado, acumulables sin límite.
-const BLESSING = { damage: 0.15, gold: 0.2, range: 0.4, power: 0.06, haste: 0.04, mend: 2 };
-const BLESSING_KEYS = ["damage", "gold", "range", "power", "haste", "mend"];
-const newBlessings = () => ({ damage: 0, gold: 0, range: 0, power: 0, haste: 0, mend: 0 });
+// Bendiciones del Rey: una por jefe derrotado, para el resto de la partida. Esta tabla es la única fuente de sus
+// valores: de aquí salen el efecto real, el texto de la pantalla de elección y la guía.
+//  - value: lo que añade cada elección (se suman entre sí); - max: elecciones que cuentan (sin max, no hay tope).
+const percent = value => `${Math.round(value * 100)} %`;
+const decimal = value => String(value).replace(".", ",");
+const BLESSINGS = {
+  damage: { name: "Fuerza de asedio", value: 0.3, text: v => `Catapultas +${percent(v)} de daño`,
+    tip: "La más potente si tu defensa se apoya en catapultas: triplica lo que da Acero templado, pero solo a ellas." },
+  gold: { name: "Botín de guerra", value: 0.3, max: 5, text: v => `+${percent(v)} de oro por baja`,
+    tip: "Cuanto antes, mejor: el oro extra se convierte en torres y mejoras durante toda la partida." },
+  range: { name: "Campanas lejanas", value: 0.5, max: 4, text: v => `Campanarios +${decimal(v)} de alcance`,
+    tip: "Cada campanario frena un tramo mucho mayor. No afecta a arietes ni a un gigante embistiendo." },
+  power: { name: "Acero templado", value: 0.1, text: v => `Todas las torres +${percent(v)} de daño`,
+    tip: "Mejora general: impactos, área y quemadura de cualquier torre." },
+  haste: { name: "Manos diestras", value: 0.08, max: 6, text: v => `Todas las torres +${percent(v)} de ataques por segundo`,
+    tip: "Más disparos también significan más empujes de cañón y más quemaduras renovadas." },
+  mend: { name: "Albañiles del rey", value: 3, text: v => `Recupera ${v} de integridad`,
+    tip: "Repara de inmediato lo que quita un jefe que alcanza el portón. No supera la integridad máxima." },
+};
+const BLESSING_KEYS = Object.keys(BLESSINGS);
+const newBlessings = () => Object.fromEntries(BLESSING_KEYS.map(key => [key, 0]));
+// Elecciones que cuentan (hasta el tope) y bonificación total de una bendición.
+const blessingCount = key => Math.min(state.blessings[key], BLESSINGS[key].max ?? Infinity);
+const blessingBonus = key => blessingCount(key) * BLESSINGS[key].value;
+
+// Torre de Mordor: bendición temporal de la fortaleza. Desde la preparación de la oleada 55 y cada 5 oleadas se
+// elige un poder que dura 5 oleadas. Cada poder solo puede elegirse una vez por ciclo de tres elecciones.
+// Se aplica una sola vez, multiplicando las estadísticas vigentes (bendiciones permanentes incluidas).
+const MORDOR = {
+  name: "Torre de Mordor", from: 55, every: 5, duration: 5,
+  powers: {
+    fury: { name: "Furia", value: 0.15, short: v => `+${percent(v)}`, text: v => `Todas las torres +${percent(v)} de daño: impactos, área y quemadura` },
+    haste: { name: "Cadencia", value: 0.15, short: v => `+${percent(v)}`, text: v => `Todas las torres que disparan +${percent(v)} de ataques por segundo` },
+    wealth: { name: "Riqueza", value: 0.5, short: v => `+${percent(v)}`, text: v => `+${percent(v)} de oro por baja, también la recompensa de los jefes` },
+  },
+};
+const MORDOR_KEYS = Object.keys(MORDOR.powers);
+const newMordor = () => ({ power: null, until: 0, used: [], chosenAt: 0 });
 // Desde la oleada 31, cada oleada da un 5 % más de oro por enemigo derrotado (acumulable).
 const LATE_GOLD = { after: 30, perWave: 0.05 };
 const lateGold = () => 1 + LATE_GOLD.perWave * Math.max(0, state.waveIndex + 1 - LATE_GOLD.after);
@@ -57,6 +91,18 @@ function available(type) {
   return state.waveIndex + 1 >= UNLOCK_WAVE[type];
 }
 
+// Tope del grupo de escolta de cada oleada (crece 1 cada 4 oleadas). Los arietes tienen un tope propio, más bajo.
+const ESCORT_MAX = { ram: 6, other: 10 };
+// Un jefe que alcanza el portón quita esta integridad (el resto de enemigos, 1).
+const BOSS_LIVES = 3;
+// Vida de los jefes según la oleada: crece cada vez más deprisa (curve) y, desde la oleada 20, con un término extra
+// (late) parecido al de la tropa. Con la escala lineal anterior caían a mitad de camino.
+const BOSS_HEALTH = { base: 0.8, perWave: 0.16, curve: 0.008, late: 0.01 };
+
+function bossStrength(index) {
+  const since = index - 4; // El primer jefe llega en la oleada 5.
+  return BOSS_HEALTH.base + since * BOSS_HEALTH.perWave + since ** 2 * BOSS_HEALTH.curve + Math.max(0, index - 19) ** 2 * BOSS_HEALTH.late;
+}
 const ENEMIES = {
   raider: { icon: "⚔", singular: "saqueador", label: "saqueadores", health: 72, speed: 1.35, reward: 8, color: "#d88152" },
   wolf: { icon: "🐺", singular: "lobo", label: "lobos", health: 48, speed: 2.65, reward: 6, color: "#b4b7d7" },
@@ -65,14 +111,19 @@ const ENEMIES = {
   crow: { icon: "🐦", singular: "cuervo", label: "cuervos", health: 48, speed: 1.75, reward: 8, flying: true, color: "#647bad" },
   monk: { icon: "✚", singular: "monje oscuro", label: "monjes oscuros", health: 82, speed: 1.2, reward: 15, heal: 14, color: "#956fb1" },
   sapper: { icon: "⚒", singular: "zapador", label: "zapadores", health: 94, speed: 1.5, reward: 14, disable: 5, color: "#df9759" },
-  ram: { icon: "🪵", singular: "ariete", label: "arietes", health: 620, speed: 0.75, armor: 0.35, steadfast: true, reward: 26, color: "#bb8c56" },
-  dragon: { icon: "🐉", singular: "dragón joven", label: "dragones jóvenes", boss: true, flying: true, fireproof: true, health: 880, speed: 0.95, reward: 70, livesCost: 2, color: "#db684c" },
-  giant: { icon: "🪨", singular: "gigante", label: "gigantes", boss: true, health: 2250, speed: 0.7, armor: 0.25, reward: 70, livesCost: 2, color: "#a3ad80" },
-  commander: { icon: "♛", boss: true, singular: "señor de la guerra", label: "señores de la guerra", health: 1200, speed: 0.93, armor: 0.62, reward: 70,
-    livesCost: 2, color: "#e2ac57",
+  ram: { icon: "🪵", singular: "ariete", label: "arietes", health: 540, speed: 0.75, armor: 0.25, steadfast: true, reward: 26, color: "#bb8c56" },
+  dragon: { icon: "🐉", singular: "dragón joven", label: "dragones jóvenes", boss: true, flying: true, fireproof: true, health: 1900, speed: 0.95, reward: 70, livesCost: BOSS_LIVES, color: "#db684c",
+    // Batida: al 40 % del vuelo se queda casi quieto batiendo las alas (aviso) y después se lanza al doble de velocidad.
+    maneuver: { kind: "gust", at: [0.4], windup: 1.5, duration: 2, bonus: 1.2, hover: 0.1 } },
+  giant: { icon: "🪨", singular: "gigante", label: "gigantes", boss: true, health: 2250, speed: 0.7, armor: 0.25, pushResist: 0.5, reward: 70, livesCost: BOSS_LIVES, color: "#a3ad80",
+    // Embestida: a mitad de camino se afianza (aviso, parado) y después avanza unos segundos sin que le afecten
+    // la lentitud ni el empuje. pushResist: el empuje de los cañones solo lo mueve la mitad.
+    maneuver: { kind: "brace", at: [0.5], windup: 1.5, duration: 4, bonus: 0 } },
+  commander: { icon: "♛", boss: true, singular: "señor de la guerra", label: "señores de la guerra", health: 1200, speed: 0.93, armor: 0.62, pushResist: 0.5, reward: 70,
+    livesCost: BOSS_LIVES, color: "#e2ac57",
     // Estandarte: cada cierto tiempo se detiene y lo alza (windup); al terminar, la escolta que esté a su alcance
     // carga un 60 % más rápido durante unos segundos. El aviso da tiempo a frenarla o eliminarla.
-    rally: { range: 2.2, bonus: 0.6, windup: 1.6, duration: 4, first: 4, cooldown: 8 } },
+    maneuver: { kind: "rally", range: 2.2, bonus: 0.6, windup: 1.6, duration: 4, first: 4, cooldown: 8 } },
 };
 
 function enemyCount(type, count) {
@@ -156,10 +207,49 @@ let cell = canvas.width / RULES.columns;
 const ui = Object.fromEntries(
   [...Object.keys(TOWERS).map(type => `price-${type}`), "gold", "health", "wave-number", "phase", "remaining", "breach-report", "result-breaches", "lineup", "build-hint",
     "message", "sites", "placement-tools", "placement-selection", "cancel-move",
-    "reinforce", "blessings", "bless-damage", "bless-gold", "bless-range", "bless-damage-count", "bless-gold-count", "bless-range-count", "wave-warning", "map-picker", "map-list", "map-picker-close", "change-map", "bless-power", "bless-haste", "bless-mend", "bless-power-count", "bless-haste-count", "bless-mend-count", "tower-menu-icon", "target-mode", "branch-a", "branch-b", "remove-tower", "upgrade-tower", "tower-watch", "tower-catapult", "tower-ballista", "tower-bell", "tower-cannon", "tower-oil", "tower-harpoon", "tower-trebuchet", "balance-harpoon", "balance-trebuchet", "best-score", "start", "start-label", "reset",
+    "reinforce", "blessings", "bless-damage", "bless-gold", "bless-range", "bless-damage-count", "bless-gold-count", "bless-range-count", "wave-warning", "map-picker", "map-list", "map-picker-close", "change-map", "bless-power", "bless-haste", "bless-mend", "bless-power-count", "bless-haste-count", "bless-mend-count", "tower-menu-icon", "target-mode", "branch-a", "branch-b", "remove-tower", "upgrade-tower", "tower-watch", "tower-catapult", "tower-ballista", "tower-bell", "tower-cannon", "tower-oil", "tower-harpoon", "tower-trebuchet", "balance-harpoon", "balance-trebuchet", "best-score", "start", "start-label", "reset", "strategies-toggle", "strategy-quick", "strategy-status", "strategies-panel",
     "wrath", "resume-overlay", "resume-detail", "resume-continue", "resume-new", "map-title", "entrance-label", "level-tip", "pause", "speed", "frame-rate", "result-overlay", "result-title", "result-detail", "result-retry", "result-new", "balance-watch", "balance-catapult", "balance-ballista", "balance-bell", "balance-cannon", "balance-oil"]
     .map(id => [id, document.getElementById(id)]),
 );
+
+// Reserva: casillas fuera del mapa. Sus torres no disparan ni reciben nada, pero conservan nivel, especialización,
+// apuntado e inversión, y cuentan para el precio de la siguiente copia. Sirven para tener más torres de las que caben
+// y alternarlas con las estrategias. Una «clave» identifica cualquier casilla: 0…n-1 son las del tablero y
+// RESERVE_BASE + i las de la reserva; así mover, intercambiar, vender o mejorar funciona igual en ambos sitios.
+const RESERVE_SLOTS = 8;
+const RESERVE_BASE = 1000;
+const isReserve = key => key !== null && key >= RESERVE_BASE;
+const towerAt = key => key === null ? undefined : isReserve(key) ? state.reserve.get(key - RESERVE_BASE) : state.towers.get(key);
+const validKey = (key, siteCount = level.sites.length) => Number.isSafeInteger(key) &&
+  ((key >= 0 && key < siteCount) || (key >= RESERVE_BASE && key < RESERVE_BASE + RESERVE_SLOTS));
+function putTower(key, tower) {
+  if (isReserve(key)) state.reserve.set(key - RESERVE_BASE, tower);
+  else { Object.assign(tower, level.sites[key]); state.towers.set(key, tower); }
+}
+function takeTower(key) {
+  const tower = towerAt(key);
+  if (isReserve(key)) state.reserve.delete(key - RESERVE_BASE);
+  else state.towers.delete(key);
+  return tower;
+}
+// Todas las torres del jugador con su clave: primero las del tablero y después las de la reserva.
+const allPlaces = () => [...state.towers, ...Array.from(state.reserve, ([slot, tower]) => [RESERVE_BASE + slot, tower])];
+const ownedTowers = () => [...state.towers.values(), ...state.reserve.values()];
+const keyName = key => isReserve(key) ? `reserva, casilla ${key - RESERVE_BASE + 1}` : `columna ${level.sites[key].x + 0.5}, fila ${level.sites[key].y + 0.5}`;
+
+// Estrategias (ver «Estrategias» más abajo): se declaran aquí porque newGame() ya las necesita.
+const STRATEGY_DEFAULTS = ["Terrestre", "Aérea", "Jefes"]; // Nombre inicial de cada espacio; se puede cambiar.
+const STRATEGY_SLOTS = STRATEGY_DEFAULTS.length;
+const STRATEGY_NAME_MAX = 24;
+let strategyConflict = null; // { slot, sites }: casillas que impidieron aplicar una estrategia; se señalan en el tablero.
+let strategyPanelOpen = false;
+let strategyRenaming = null; // Espacio cuyo nombre se está editando.
+let strategyConfirm = null;  // Espacio que espera el segundo clic para actualizarse.
+let strategyDrawn = "";
+let strategyMarked = "";
+let strategyIdle = null; // Mapa en el que ya se dibujó el estado «en combate».
+
+for (const id of ["reserve", "reserve-count", "mordor", "mordor-sub", "mordor-status", ...MORDOR_KEYS.map(power => `mordor-${power}`)]) ui[id] = document.getElementById(id);
 
 let level = levels[0];
 try { level = levels.find(item => item.id === localStorage.getItem(MAP_KEY)) ?? levels[0]; } catch { /* Mapa por defecto. */ }
@@ -202,10 +292,17 @@ function saveGame() {
     version: BALANCE_VERSION, gold: state.gold, seed: state.seed, health: state.health, waveIndex: state.waveIndex,
     reinforcements: state.reinforcements, blessings: state.blessings, blessingDue: state.blessingDue, breaches: state.breaches, breachReport: state.breachReport,
     towers: Array.from(state.towers, ([site, t]) => ({
-      site, type: t.type, rank: t.rank, invested: t.invested, mode: t.mode ?? "first",
+      id: towerId(t), site, type: t.type, rank: t.rank, invested: t.invested, mode: t.mode ?? "first",
       branch: t.branch ? BRANCHES[t.type].indexOf(t.branch) : null, disabledTime: t.disabledTime ?? 0,
     })),
   };
+  data.reserve = Array.from(state.reserve, ([slot, t]) => ({
+    id: towerId(t), slot, type: t.type, rank: t.rank, invested: t.invested, mode: t.mode ?? "first",
+    branch: t.branch ? BRANCHES[t.type].indexOf(t.branch) : null,
+  }));
+  data.nextTowerId = state.nextTowerId;
+  data.mordor = { ...state.mordor, used: state.mordor.used.slice() };
+  data.strategies = state.strategies.map(strategy => strategy && { name: strategy.name, places: strategy.places.map(pair => pair.slice()) });
   checkpoint = data;
   try { localStorage.setItem(saveKey(), JSON.stringify(data)); } catch { /* Sin almacenamiento, no se guarda. */ }
 }
@@ -226,13 +323,34 @@ function restoreGame(data) {
   });
   state.currentWave = endlessWave(state.waveIndex);
   state.nextWave = endlessWave(state.waveIndex + 1);
-  for (const t of data.towers) {
+  // Las partidas anteriores a las estrategias no traen número de torre: se reparte uno nuevo a cada una.
+  const ids = new Set();
+  const savedId = t => Number.isSafeInteger(t.id) && t.id > 0 && !ids.has(t.id) && ids.add(t.id) ? t.id : null;
+  const known = data.towers.map(savedId);
+  // Reserva: las partidas anteriores no la traen; una entrada dañada se descarta.
+  const stored = (Array.isArray(data.reserve) ? data.reserve : []).filter((t, order, all) => t && TOWERS[t.type] &&
+    Number.isSafeInteger(t.slot) && t.slot >= 0 && t.slot < RESERVE_SLOTS && all.findIndex(other => other?.slot === t.slot) === order &&
+    Number.isSafeInteger(t.rank) && t.rank >= 1 && t.rank <= 4 && Number.isSafeInteger(t.invested) && (t.branch === null || t.branch === 0 || t.branch === 1));
+  const storedIds = stored.map(savedId);
+  let nextId = Math.max(0, ...ids, Number.isSafeInteger(data.nextTowerId) ? data.nextTowerId - 1 : 0) + 1;
+  data.towers.forEach((t, order) => {
     const branch = t.branch === null ? undefined : BRANCHES[t.type][t.branch];
     state.towers.set(t.site, {
-      ...level.sites[t.site], type: t.type, rank: t.rank, invested: t.invested, cooldown: 0, angle: -Math.PI / 2,
+      ...level.sites[t.site], id: known[order] ?? nextId++, type: t.type, rank: t.rank, invested: t.invested, cooldown: 0, angle: -Math.PI / 2,
       mode: t.mode, disabledTime: t.disabledTime || 0, ...(branch ? { branch, stats: { ...TOWERS[t.type], ...branch } } : {}),
     });
-  }
+  });
+  stored.forEach((t, order) => {
+    const branch = t.branch === null ? undefined : BRANCHES[t.type][t.branch];
+    state.reserve.set(t.slot, {
+      x: 0, y: 0, id: storedIds[order] ?? nextId++, type: t.type, rank: t.rank, invested: t.invested, cooldown: 0, angle: -Math.PI / 2,
+      mode: TARGET_MODES[t.mode] ? t.mode : "first", disabledTime: 0, ...(branch ? { branch, stats: { ...TOWERS[t.type], ...branch } } : {}),
+    });
+  });
+  state.nextTowerId = nextId;
+  state.mordor = cleanMordor(data.mordor);
+  state.strategies = cleanStrategies(data.strategies, level.sites.length);
+  strategyConflict = null;
   selectedTower = null;
   preview = null;
   ui.message.textContent = `Partida recuperada en la oleada ${state.waveIndex + 1}.`;
@@ -251,6 +369,7 @@ function chooseResume(resume) {
 ui["resume-continue"].addEventListener("click", () => chooseResume(true));
 ui["resume-new"].addEventListener("click", () => chooseResume(false));
 let siteButtons = [];
+let reserveButtons = [];
 let preview = null;
 let selectedTower = null;
 let towerType = "watch";
@@ -279,7 +398,11 @@ function newGame() {
     wrathSlain: 0,
     blessings: newBlessings(),
     blessingDue: false,
+    mordor: newMordor(),
     towers: new Map(),
+    reserve: new Map(), // Casilla de la reserva (0…7) → torre guardada fuera del mapa.
+    nextTowerId: 1, // Cada torre tiene un número propio: las estrategias guardan «qué torre va en qué casilla».
+    strategies: newStrategies(),
   };
 }
 
@@ -363,7 +486,7 @@ function endlessWave(index) {
   const groups = [
     { path: main, enemy: front, count: (index === 1 ? 3 : 7) + Math.min(growth, 30), interval: 0.61, delay: 0 },
     { path: flank, enemy: side, count: 6 + Math.min(growth, 20), interval: 0.69, delay: 1 },
-    { path: main, enemy: index === 1 ? "raider" : escort, count: 1 + Math.min(Math.floor(index / 4), 9), interval: 1, delay: 4 },
+    { path: main, enemy: index === 1 ? "raider" : escort, count: Math.min(1 + Math.floor(index / 4), ESCORT_MAX[escort] ?? ESCORT_MAX.other), interval: 1, delay: 4 },
   ];
   // En mapas con un tercer paso entra por él un grupo extra, tan grande como el de flanco.
   const third = Object.keys(level.routes).find(name => name !== "north" && name !== "south");
@@ -398,7 +521,7 @@ for (const type of Object.keys(TOWERS)) {
 
 function buildCost(type) {
   let copies = 0;
-  for (const tower of state.towers.values()) if (tower.type === type) copies++;
+  for (const tower of ownedTowers()) if (tower.type === type) copies++; // Las de la reserva también encarecen.
   return Math.ceil(TOWERS[type].cost * 1.12 ** copies);
 }
 
@@ -448,33 +571,190 @@ function waveWarning(wave) {
   const towers = {};
   for (const tower of state.towers.values()) towers[tower.type] = (towers[tower.type] ?? 0) + 1;
   const have = (...types) => types.reduce((sum, type) => sum + (towers[type] ?? 0), 0);
+  // Las torres de la reserva no defienden, pero conviene recordar que están.
+  const benched = (...types) => { const n = [...state.reserve.values()].filter(tower => types.includes(tower.type)).length; return n ? ` y ${n} en la reserva` : ""; };
   const notes = [];
   const flying = Object.keys(count).filter(type => ENEMIES[type].flying).reduce((sum, type) => sum + count[type], 0);
   if (flying >= 6) {
     if (available("harpoon")) {
       const need = Math.min(8, Math.ceil(flying / 6));
-      if (have("harpoon") < need) notes.push(`Oleada aérea: ${flying} voladores. Tienes ${have("harpoon")} ${have("harpoon") === 1 ? "arpón" : "arpones"}; conviene tener al menos ${need}. Catapulta, cañón, caldero y trabuquete no atacan al aire.`);
+      if (have("harpoon") < need) notes.push(`Oleada aérea: ${flying} voladores. Tienes ${have("harpoon")} ${have("harpoon") === 1 ? "arpón" : "arpones"} en el tablero${benched("harpoon")}; conviene tener al menos ${need}. Catapulta, cañón, caldero y trabuquete no atacan al aire.`);
     } else if (have("watch", "ballista") < 3) notes.push(`Oleada aérea: ${flying} voladores. Solo vigías y ballestas los alcanzan por ahora.`);
   }
   const armored = (count.ram ?? 0) + (count.guard ?? 0) + (count.commander ?? 0);
   if (armored >= 6 && available("ballista")) {
     const need = Math.min(8, Math.ceil(armored / 5));
-    if (have("ballista", "cannon") < need) notes.push(`Muchos enemigos con armadura (${armored}). Tienes ${have("ballista", "cannon")} torres que la perforan (ballesta o cañón); conviene tener al menos ${need}.`);
+    if (have("ballista", "cannon") < need) notes.push(`Muchos enemigos con armadura (${armored}). Tienes ${have("ballista", "cannon")} torres que la perforan (ballesta o cañón) en el tablero${benched("ballista", "cannon")}; conviene tener al menos ${need}.`);
   }
+  const boss = Object.keys(count).find(type => ENEMIES[type].boss);
+  if (boss) notes.unshift(`Jefe: ${ENEMIES[boss].singular}. Si alcanza el portón quita ${ENEMIES[boss].livesCost} de integridad. ${BOSS_HINT[boss]}`);
   return notes.map(note => "⚠ " + note).join(" ");
+}
+
+// Qué va a hacer cada jefe y cómo prepararse; se muestra en el aviso previo a su oleada.
+const BOSS_HINT = {
+  commander: "Alzará el estandarte y su escolta cargará: acaba con los escudos o frénalos con un campanario.",
+  dragon: "Batirá las alas casi quieto y se lanzará: cubre ese punto con arpones, no solo el portón.",
+  giant: "A mitad de camino se afianza y embiste sin que lo frenen campanas ni cañones: castígalo antes y ten daño puro después.",
+};
+
+// Maniobra de cada jefe: marcha → aviso ("raise", visible y sonoro) → efecto ("charge"). El aviso dura lo bastante
+// para que la colocación y el apuntado de las torres importen.
+//  - Señor de la Guerra (rally): alza el estandarte parado; después su escolta cercana carga.
+//  - Dragón joven (gust): bate las alas casi quieto; después se lanza a gran velocidad.
+//  - Gigante (brace): se afianza parado; después embiste sin que le afecten la lentitud ni el empuje.
+// Multiplicadores vigentes. Cada uno junta las bendiciones permanentes y, una sola vez, el poder activo de Mordor.
+function mordorActive() {
+  const wave = state.waveIndex + 1;
+  return state.mordor.power && wave >= state.mordor.chosenAt && wave <= state.mordor.until ? state.mordor.power : null;
+}
+const mordorBonus = power => mordorActive() === power ? 1 + MORDOR.powers[power].value : 1;
+// Daño de impacto y de área de una torre.
+function damageFactor(tower) {
+  return (tower.type === "catapult" ? 1 + blessingBonus("damage") : 1) * (1 + blessingBonus("power")) * mordorBonus("fury");
+}
+// Daño por segundo de la quemadura (las mejoras generales de daño también la suben).
+const burnFactor = () => (1 + blessingBonus("power")) * mordorBonus("fury");
+// Ataques por segundo respecto a lo normal: el intervalo se divide entre este valor.
+const attackRate = () => (1 + blessingBonus("haste")) * mordorBonus("haste");
+// Oro por baja respecto a la recompensa base.
+const goldFactor = () => (1 + blessingBonus("gold")) * lateGold() * mordorBonus("wealth");
+
+// Durante la preparación de la oleada 55, 60, 65… toca elegir poder (una vez por preparación).
+function mordorDue() {
+  const wave = state.waveIndex + 1;
+  return state.phase === "ready" && wave >= MORDOR.from && wave % MORDOR.every === 0 && state.mordor.chosenAt !== wave;
+}
+// Poderes ya usados en el ciclo en curso; tras la tercera elección empieza un ciclo nuevo.
+const mordorUsed = () => state.mordor.used.length >= MORDOR_KEYS.length ? [] : state.mordor.used;
+
+function chooseMordor(power) {
+  if (!mordorDue() || !MORDOR.powers[power] || mordorUsed().includes(power)) return false;
+  const wave = state.waveIndex + 1;
+  state.mordor = { power, until: wave + MORDOR.duration - 1, used: [...mordorUsed(), power], chosenAt: wave };
+  gameAudio.play("blessing");
+  ui.message.textContent = `${mordorLine()}.`;
+  refreshBoardControls();
+  refreshInterface();
+  return true;
+}
+
+function mordorLine() {
+  const power = MORDOR.powers[mordorActive()];
+  return power ? `${MORDOR.name} · ${power.name} ${power.short(power.value)} · activa hasta terminar la oleada ${state.mordor.until}` : "";
+}
+
+// Lee el estado de Mordor de una partida guardada; las partidas anteriores empiezan sin poder ni elecciones.
+function cleanMordor(saved) {
+  const fresh = newMordor();
+  if (!saved || typeof saved !== "object") return fresh;
+  const count = n => Number.isSafeInteger(n) && n >= 0;
+  const used = Array.isArray(saved.used) ? saved.used.filter((power, i, all) => MORDOR.powers[power] && all.indexOf(power) === i) : [];
+  if (!count(saved.until) || !count(saved.chosenAt) || (saved.power !== null && !MORDOR.powers[saved.power])) return fresh;
+  return { power: saved.power, until: saved.until, used, chosenAt: saved.chosenAt };
+}
+
+let mordorDrawn = null;
+function refreshMordor() {
+  const due = mordorDue() && !state.blessingDue;
+  ui.mordor.hidden = !due;
+  const line = mordorLine();
+  if (line !== mordorDrawn) { // Solo se escribe cuando cambia.
+    mordorDrawn = line;
+    ui["mordor-status"].hidden = !line;
+    ui["mordor-status"].textContent = line;
+  }
+  if (!due) return;
+  const used = mordorUsed(), left = MORDOR_KEYS.filter(power => !used.includes(power));
+  const wave = state.waveIndex + 1;
+  ui["mordor-sub"].textContent = left.length === 1
+    ? `Solo queda ${MORDOR.powers[left[0]].name}: ${used.map(power => MORDOR.powers[power].name).join(" y ")} ya se usaron en este ciclo. ` +
+      `Confírmala para las oleadas ${wave}–${wave + MORDOR.duration - 1}; en la ${wave + MORDOR.duration} vuelven las tres.`
+    : `Elige un poder para las oleadas ${wave}–${wave + MORDOR.duration - 1}. Cada uno solo se puede usar una vez por ciclo de tres elecciones.`;
+  for (const power of MORDOR_KEYS) {
+    const card = ui[`mordor-${power}`], spent = used.includes(power), info = MORDOR.powers[power];
+    card.disabled = spent;
+    card.classList.toggle("spent", spent);
+    const set = (selector, text) => { const node = card.querySelector(selector); if (node) node.textContent = text; };
+    set("strong", left.length === 1 && !spent ? `Confirmar ${info.name}` : info.name);
+    set("small", info.text(info.value));
+    set("em", spent ? "Usada en este ciclo" : "");
+  }
+}
+
+function bossManeuvers(seconds) {
+  for (const boss of state.enemies) {
+    const plan = ENEMIES[boss.type].maneuver;
+    if (!plan || boss.health <= 0) continue;
+    if (boss.rallyPhase === "raise") {
+      boss.rallyTime += seconds;
+      if (boss.rallyTime < plan.windup) continue;
+      boss.rallyPhase = "charge";
+      boss.rallyTime = 0;
+      if (plan.kind === "rally") {
+        const charged = escortOf(boss, plan.range);
+        for (const ally of charged) { ally.chargeTime = plan.duration; ally.chargeBonus = plan.bonus; }
+        gameAudio.play("charge", { x: boss.x });
+        ui.message.textContent = charged.length ? `¡La escolta carga! ${charged.length} ${charged.length === 1 ? "enemigo acelera" : "enemigos aceleran"} durante ${plan.duration} s.`
+          : "El estandarte cae en vacío: no quedaba escolta a su alcance.";
+      } else if (plan.kind === "gust") {
+        gameAudio.play("dash", { x: boss.x });
+        ui.message.textContent = `¡El dragón se lanza! Vuela a más del doble de velocidad durante ${plan.duration} s.`;
+      } else {
+        gameAudio.play("stampede", { x: boss.x });
+        ui.message.textContent = `¡El gigante embiste! Durante ${plan.duration} s no lo frenan campanas ni cañones.`;
+      }
+    } else if (boss.rallyPhase === "charge") {
+      boss.rallyTime += seconds;
+      if (boss.rallyTime >= plan.duration) { boss.rallyPhase = null; boss.rallyClock = 0; }
+    } else {
+      let ready;
+      if (plan.kind === "rally") {
+        boss.rallyClock = (boss.rallyClock ?? plan.cooldown - plan.first) + seconds;
+        ready = boss.rallyClock >= plan.cooldown && escortOf(boss, plan.range).length > 0;
+      } else {
+        ready = boss.distance / boss.route.length >= (plan.at[boss.rallyCount ?? 0] ?? Infinity);
+      }
+      if (!ready) continue;
+      boss.rallyPhase = "raise";
+      boss.rallyTime = 0;
+      boss.rallyCount = (boss.rallyCount ?? 0) + 1;
+      if (plan.kind === "rally") {
+        gameAudio.play("rally", { x: boss.x });
+        ui.message.textContent = "El Señor de la Guerra alza el estandarte: su escolta está a punto de cargar.";
+      } else if (plan.kind === "gust") {
+        gameAudio.play("gust", { x: boss.x });
+        ui.message.textContent = "El dragón bate las alas: está a punto de lanzarse hacia el portón.";
+      } else {
+        gameAudio.play("brace", { x: boss.x });
+        ui.message.textContent = "El gigante se afianza: está a punto de embestir sin que nada lo frene.";
+      }
+    }
+  }
+}
+
+function escortOf(leader, range) {
+  return state.enemies.filter(ally => ally !== leader && ally.health > 0 && !ENEMIES[ally.type].boss &&
+    Math.hypot(ally.x - leader.x, ally.y - leader.y) <= range);
+}
+
+// Inmune a la lentitud y al empuje: los arietes siempre, el gigante mientras embiste.
+function unstoppable(enemy) {
+  const definition = ENEMIES[enemy.type];
+  return Boolean(definition.steadfast) || (definition.maneuver?.kind === "brace" && enemy.rallyPhase === "charge");
 }
 
 function upgradeCost(tower) {
   if (level.endless && tower.rank === 3) {
     let elite = 0;
-    for (const unit of state.towers.values()) if (unit.rank === 4) elite++;
+    for (const unit of ownedTowers()) if (unit.rank === 4) elite++;
     return TOWERS[tower.type].cost * 3 + ELITE_STEP * elite;
   }
   return Math.ceil(TOWERS[tower.type].cost * (0.65 + tower.rank * 0.25));
 }
 
 function towerRange(type, rank = 1, branch) {
-  return (type === "bell" ? state.blessings.range * 0.4 : 0) + (branch?.extraRange ?? 0) + TOWERS[type].range + (rank - 1) * 0.16;
+  return (type === "bell" ? blessingBonus("range") : 0) + (branch?.extraRange ?? 0) + TOWERS[type].range + (rank - 1) * 0.16;
 }
 
 function cancelMove() {
@@ -487,61 +767,466 @@ function cancelMove() {
 
 function clearDrag() {
   if (!towerDrag) return;
-  if (towerDrag.target !== null) siteButtons[towerDrag.target].classList.remove("drop-target");
+  if (towerDrag.target !== null) slotButton(towerDrag.target).classList.remove("drop-target");
   ui.sites.classList.remove("dragging");
+  ui.reserve.classList.remove("dragging");
   towerDrag = null;
 }
 
-ui.sites.addEventListener("pointermove", event => {
+const slotButton = key => isReserve(key) ? reserveButtons[key - RESERVE_BASE] : siteButtons[key];
+
+// Casilla (del tablero o de la reserva) que hay bajo el puntero, o null.
+function keyUnderPointer(event) {
+  const rect = ui.sites.getBoundingClientRect();
+  if (event.clientX >= rect.left && event.clientX < rect.right && event.clientY >= rect.top && event.clientY < rect.bottom) {
+    const x = Math.floor((event.clientX - rect.left) / rect.width * RULES.columns) + 0.5;
+    const y = Math.floor((event.clientY - rect.top) / rect.height * RULES.rows) + 0.5;
+    const site = level.sites.findIndex(place => place.x === x && place.y === y);
+    return site >= 0 ? site : null;
+  }
+  const slot = reserveButtons.findIndex(button => {
+    const box = button.getBoundingClientRect();
+    return event.clientX >= box.left && event.clientX < box.right && event.clientY >= box.top && event.clientY < box.bottom;
+  });
+  return slot >= 0 ? RESERVE_BASE + slot : null;
+}
+
+function dragMove(event) {
   if (towerDrag?.id !== event.pointerId || !canMoveTowers()) return;
   if (!towerDrag.active) {
     if (Math.hypot(event.clientX - towerDrag.x, event.clientY - towerDrag.y) < 8) return;
     towerDrag.active = true;
     selectTower(towerDrag.origin);
     ui.sites.classList.add("dragging");
+    ui.reserve.classList.add("dragging");
   }
-  const rect = ui.sites.getBoundingClientRect();
-  const x = Math.floor((event.clientX - rect.left) / rect.width * RULES.columns) + 0.5;
-  const y = Math.floor((event.clientY - rect.top) / rect.height * RULES.rows) + 0.5;
-  const target = level.sites.findIndex(site => site.x === x && site.y === y);
-  if (towerDrag.target !== null) siteButtons[towerDrag.target].classList.remove("drop-target");
-  // Se puede soltar en una casilla libre (mover) o sobre otra torre (intercambiar).
-  towerDrag.target = target >= 0 && target !== towerDrag.origin ? target : null;
-  if (towerDrag.target !== null) siteButtons[target].classList.add("drop-target");
-});
+  const target = keyUnderPointer(event);
+  if (towerDrag.target !== null) slotButton(towerDrag.target).classList.remove("drop-target");
+  // Se puede soltar en una casilla libre (mover) o sobre otra torre (intercambiar), en el tablero o en la reserva.
+  towerDrag.target = target !== null && target !== towerDrag.origin ? target : null;
+  if (towerDrag.target !== null) slotButton(target).classList.add("drop-target");
+}
 
-ui.sites.addEventListener("pointerup", event => {
+function dragEnd(event) {
   if (towerDrag?.id !== event.pointerId) return;
-  const { active, target, origin: towerDrag_origin } = towerDrag;
+  const { active, target, origin } = towerDrag;
   clearDrag();
   if (!active) return;
   ignoreDragClick = true;
-  if (target !== null && state.towers.has(target)) swapTowers(towerDrag_origin, target);
+  if (target !== null && towerAt(target)) swapTowers(origin, target);
+  else if (target !== null && isReserve(target)) useReserve(target - RESERVE_BASE);
   else if (target !== null) useSite(target);
-  else ui.message.textContent = "Suelta la torre en una casilla libre o sobre otra torre para intercambiarlas.";
-});
-
-for (const type of ["pointercancel", "lostpointercapture"]) {
-  ui.sites.addEventListener(type, event => {
-    if (towerDrag?.id === event.pointerId) clearDrag();
-  });
+  else ui.message.textContent = "Suelta la torre en una casilla libre, sobre otra torre para intercambiarlas o en la reserva.";
 }
 
-// Intercambia dos torres de sitio sin gastar oro (solo durante la preparación).
+for (const zone of [ui.sites, ui.reserve]) {
+  zone.addEventListener("pointermove", dragMove);
+  zone.addEventListener("pointerup", dragEnd);
+  for (const type of ["pointercancel", "lostpointercapture"]) {
+    zone.addEventListener(type, event => {
+      if (towerDrag?.id === event.pointerId) clearDrag();
+    });
+  }
+}
+
+// Intercambia dos torres de sitio sin gastar oro (solo durante la preparación). Vale entre tablero y reserva.
 function swapTowers(from, to) {
   if (!canMoveTowers() || from === to) return;
-  const a = state.towers.get(from), b = state.towers.get(to);
+  const a = towerAt(from), b = towerAt(to);
   if (!a || !b) return;
-  Object.assign(a, level.sites[to]);
-  Object.assign(b, level.sites[from]);
-  state.towers.set(to, a);
-  state.towers.set(from, b);
+  putTower(to, a);
+  putTower(from, b);
   selectedTower = null;
-  ui.message.textContent = "Torres intercambiadas sin gastar oro.";
+  ui.message.textContent = isReserve(from) !== isReserve(to)
+    ? `${TOWERS[isReserve(to) ? b.type : a.type].name} entra al tablero y ${TOWERS[isReserve(to) ? a.type : b.type].name.toLowerCase()} pasa a la reserva, sin gastar oro.`
+    : "Torres intercambiadas sin gastar oro.";
   gameAudio.play("move");
   refreshBoardControls();
   refreshInterface();
 }
+
+// Mueve la torre seleccionada a una casilla libre, del tablero o de la reserva.
+function moveSelectedTo(key) {
+  const tower = takeTower(selectedTower);
+  const from = selectedTower;
+  putTower(key, tower);
+  selectedTower = null;
+  ui.message.textContent = isReserve(key) && !isReserve(from) ? `${TOWERS[tower.type].name} guardada en la reserva: ahí no dispara, pero conserva su nivel.`
+    : !isReserve(key) && isReserve(from) ? `${TOWERS[tower.type].name} desplegada desde la reserva sin gastar oro.` : "Torre reubicada sin gastar oro.";
+  gameAudio.play("move");
+}
+
+// Clic en una casilla de la reserva: seleccionar la torre que guarda, recibir la torre seleccionada o construir ahí.
+function useReserve(slot) {
+  const key = RESERVE_BASE + slot;
+  gameAudio.unlock();
+  if (!canMoveTowers()) {
+    ui.message.textContent = state.phase === "lost" ? "La partida terminó." : "La reserva solo se puede usar entre oleadas.";
+    return;
+  }
+  if (towerAt(key)) {
+    if (selectedTower === key) cancelMove();
+    else selectTower(key);
+    return;
+  }
+  if (selectedTower !== null) moveSelectedTo(key);
+  else {
+    const cost = buildCost(towerType), definition = TOWERS[towerType];
+    if (state.gold < cost) {
+      ui.message.textContent = `Te faltan ${cost - state.gold} de oro para construir ${definition.name.toLowerCase()}.`;
+      return;
+    }
+    state.gold -= cost;
+    putTower(key, { x: 0, y: 0, id: state.nextTowerId++, type: towerType, rank: 1, invested: cost, cooldown: 0, angle: -Math.PI / 2 });
+    ui.message.textContent = `${definition.name} construida en la reserva: no dispara hasta que la lleves al tablero.`;
+    gameAudio.play("build");
+  }
+  refreshBoardControls();
+  refreshInterface();
+}
+
+function makeReserveButton(slot) {
+  const key = RESERVE_BASE + slot;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "reserve-slot";
+  const icon = document.createElement("canvas");
+  icon.width = icon.height = 96;
+  button.append(icon);
+  button.icon = icon;
+  button.addEventListener("click", event => {
+    if (ignoreDragClick && event.detail > 0) return;
+    useReserve(slot);
+  });
+  button.addEventListener("pointerdown", event => {
+    ignoreDragClick = false;
+    if (!event.isPrimary || event.button !== 0 || !canMoveTowers() || !towerAt(key)) return;
+    towerDrag = { origin: key, id: event.pointerId, x: event.clientX, y: event.clientY, active: false, target: null };
+    button.setPointerCapture(event.pointerId);
+  });
+  button.addEventListener("contextmenu", event => {
+    event.preventDefault();
+    if (canMoveTowers() && towerAt(key)) selectTower(key);
+  });
+  return button;
+}
+
+let reserveDrawn = [];
+// Dibuja la fila de la reserva: icono de cada torre guardada, selección y estado.
+function refreshReserve() {
+  const movable = canMoveTowers();
+  reserveButtons.forEach((button, slot) => {
+    const key = RESERVE_BASE + slot, tower = towerAt(key);
+    button.disabled = !movable;
+    button.classList.toggle("occupied", Boolean(tower));
+    button.setAttribute("aria-label", tower
+      ? `Reserva ${slot + 1}: ${TOWERS[tower.type].name} de nivel ${tower.rank}${movable ? ". Seleccionar" : ""}`
+      : `Reserva ${slot + 1}: libre. ${selectedTower !== null ? "Guardar aquí la torre seleccionada" : "Construir aquí"}`);
+    if (tower && movable) button.setAttribute("aria-pressed", String(selectedTower === key));
+    else button.removeAttribute("aria-pressed");
+    const drawn = tower ? [tower.id, tower.type, tower.rank, tower.branch ? BRANCHES[tower.type].indexOf(tower.branch) : -1].join() : "";
+    if (drawn === reserveDrawn[slot]) return;
+    reserveDrawn[slot] = drawn;
+    const pen = button.icon.getContext("2d");
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.clearRect?.(0, 0, 96, 96);
+    if (!tower) return;
+    pen.scale(96, 96);
+    battlefield.tower(pen, { ...tower, x: 0.5, y: 0.5, angle: -Math.PI / 2, disabledTime: 0 });
+  });
+  ui["reserve-count"].textContent = `${state.reserve.size} / ${RESERVE_SLOTS}`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Estrategias: tres distribuciones guardadas de las torres, para alternar entre ellas con un clic durante la
+// preparación. Cada una recuerda «qué torre va en qué casilla» (por el número de la torre, no por su tipo), así
+// que una torre mejorada después de guardar ocupa su sitio en ambas con el nivel, la especialización, el apuntado
+// y la inversión que tenga ahora. Aplicar una estrategia mueve las torres gratis, igual que arrastrarlas.
+// ---------------------------------------------------------------------------------------------------------------
+function newStrategies() {
+  return Array.from({ length: STRATEGY_SLOTS }, () => null);
+}
+
+function towerId(tower) {
+  return tower.id ??= state.nextTowerId++;
+}
+
+function cleanStrategyName(name) {
+  return String(name ?? "").replace(/\s+/g, " ").trim().slice(0, STRATEGY_NAME_MAX);
+}
+
+// Lee las estrategias de una partida guardada. Lo que falte o esté dañado queda como espacio vacío.
+function cleanStrategies(list, siteCount) {
+  return Array.from({ length: STRATEGY_SLOTS }, (_, slot) => {
+    const saved = Array.isArray(list) ? list[slot] : null;
+    if (!saved || typeof saved.name !== "string" || !Array.isArray(saved.places)) return null;
+    const ids = new Set(), sites = new Set(), places = [];
+    for (const pair of saved.places) {
+      const [id, site] = Array.isArray(pair) ? pair : [];
+      if (!Number.isSafeInteger(id) || id < 1 || ids.has(id) || !validKey(site, siteCount) || sites.has(site)) return null;
+      ids.add(id);
+      sites.add(site);
+      places.push([id, site]);
+    }
+    return { name: cleanStrategyName(saved.name) || STRATEGY_DEFAULTS[slot], places };
+  });
+}
+
+function strategyLabel(slot) {
+  return `${slot + 1} · ${state.strategies[slot]?.name ?? STRATEGY_DEFAULTS[slot]}`;
+}
+
+// Qué pasaría al aplicar una estrategia, sin tocar el tablero:
+//  - moves: torres guardadas que cambian de casilla; - sold: torres guardadas que ya no existen (se omiten);
+//  - extra: torres que la estrategia no conoce (construidas después de guardarla). Se quedan donde están, salvo que
+//    ocupen el sitio de una torre guardada: entonces son «displaced» y pasan a la primera casilla libre de la reserva
+//    (o, con la reserva llena, a una casilla libre del tablero). Así comprar torres para una estrategia nunca impide
+//    volver a otra;
+//  - conflicts: solo si no quedara ningún hueco, cosa que no ocurre mientras las torres quepan en tablero + reserva.
+function strategyPlan(slot) {
+  const strategy = state.strategies[slot];
+  const current = new Map();
+  for (const [site, tower] of allPlaces()) current.set(towerId(tower), { site, tower });
+  const target = new Map(), included = new Set(), moves = [];
+  let sold = 0;
+  for (const [id, site] of strategy.places) {
+    const found = current.get(id);
+    if (!found) { sold++; continue; }
+    included.add(id);
+    target.set(site, found.tower);
+    if (found.site !== site) moves.push({ tower: found.tower, from: found.site, to: site });
+  }
+  const inTheWay = [];
+  let extra = 0;
+  for (const [site, tower] of allPlaces()) {
+    if (included.has(tower.id)) continue;
+    extra++;
+    if (target.has(site)) inTheWay.push({ tower, from: site });
+    else target.set(site, tower);
+  }
+  const free = [...Array.from({ length: RESERVE_SLOTS }, (_, i) => RESERVE_BASE + i), ...level.sites.map((_, site) => site)];
+  const displaced = [], conflicts = [];
+  for (const item of inTheWay) {
+    const to = free.find(key => !target.has(key));
+    if (to === undefined) { conflicts.push({ site: item.from, blocker: item.tower, wanted: target.get(item.from) }); continue; }
+    target.set(to, item.tower);
+    displaced.push({ ...item, to });
+  }
+  return { target, moves, displaced, conflicts, sold, extra, saved: included.size };
+}
+
+// ¿El tablero ya coincide con la estrategia? (las torres vendidas o nuevas no cuentan como cambio).
+function strategyMatches(slot) {
+  if (!state.strategies[slot]) return false;
+  const plan = strategyPlan(slot);
+  return !plan.moves.length && !plan.displaced.length && !plan.conflicts.length;
+}
+
+function strategyRefusal(action) {
+  ui.message.textContent = state.phase === "lost" ? "La partida terminó." : `Las estrategias solo se pueden ${action} entre oleadas.`;
+  return { ok: false, reason: "combat" };
+}
+
+// Guarda (o actualiza) la distribución actual en un espacio. Conserva el nombre si ya tenía uno.
+function saveStrategy(slot, name) {
+  if (!canMoveTowers()) return strategyRefusal("guardar");
+  if (!state.towers.size && !state.reserve.size) {
+    ui.message.textContent = "Construye alguna torre antes de guardar una distribución.";
+    return { ok: false, reason: "empty" };
+  }
+  const previous = state.strategies[slot];
+  state.strategies[slot] = {
+    name: cleanStrategyName(name) || previous?.name || STRATEGY_DEFAULTS[slot],
+    places: allPlaces().map(([key, tower]) => [towerId(tower), key]), // Tablero y reserva.
+  };
+  if (strategyConflict?.slot === slot) strategyConflict = null;
+  strategyConfirm = null;
+  ui.message.textContent = `«${strategyLabel(slot)}» ${previous ? "actualizada" : "guardada"}: ${state.towers.size} torres en el tablero` +
+    `${state.reserve.size ? ` y ${state.reserve.size} en la reserva` : ""}.`;
+  gameAudio.play("select");
+  refreshBoardControls();
+  refreshInterface();
+  return { ok: true };
+}
+
+function renameStrategy(slot, name) {
+  const strategy = state.strategies[slot];
+  if (!strategy) return { ok: false, reason: "empty" };
+  if (!canMoveTowers()) return strategyRefusal("renombrar");
+  strategy.name = cleanStrategyName(name) || strategy.name;
+  strategyRenaming = null;
+  ui.message.textContent = `Estrategia renombrada: «${strategyLabel(slot)}».`;
+  refreshInterface();
+  return { ok: true };
+}
+
+// Aplica una estrategia: todas las torres implicadas cambian de casilla a la vez (intercambios y ciclos incluidos),
+// gratis. Si una torre nueva ocupa un destino, no se mueve nada y se señala la casilla.
+function applyStrategy(slot) {
+  const strategy = state.strategies[slot];
+  if (!canMoveTowers()) return strategyRefusal("aplicar");
+  if (!strategy) { // Espacio vacío: no hay nada que aplicar; se abre el panel para guardarla (nunca se guarda sola).
+    strategyPanelOpen = true;
+    ui.message.textContent = `«${strategyLabel(slot)}» está vacía. Coloca las torres como quieras y pulsa «Guardar distribución actual» en su espacio.`;
+    refreshInterface();
+    return { ok: false, reason: "empty" };
+  }
+  const plan = strategyPlan(slot);
+  if (plan.conflicts.length) {
+    strategyConflict = { slot, sites: plan.conflicts.map(conflict => conflict.site) };
+    const { site, blocker, wanted } = plan.conflicts[0];
+    const more = plan.conflicts.length > 1 ? ` (y ${plan.conflicts.length - 1} casilla${plan.conflicts.length > 2 ? "s" : ""} más)` : "";
+    ui.message.textContent = `No se aplicó «${strategyLabel(slot)}»: la casilla de ${keyName(site)}${more} la ocupa una torre nueva ` +
+      `(${TOWERS[blocker.type].name.toLowerCase()}) y ahí va ${TOWERS[wanted.type].name.toLowerCase()}. ` +
+      "No queda ninguna casilla libre, ni en la reserva, para apartarla. El tablero sigue igual: vende una torre o actualiza la estrategia.";
+    refreshBoardControls();
+    refreshInterface();
+    return { ok: false, reason: "blocked", sites: strategyConflict.sites.slice() };
+  }
+  strategyConflict = null;
+  strategyConfirm = null;
+  const omitted = plan.sold ? ` Se ${plan.sold === 1 ? "omitió 1 torre vendida" : `omitieron ${plan.sold} torres vendidas`}.` : "";
+  if (!plan.moves.length && !plan.displaced.length) {
+    ui.message.textContent = `«${strategyLabel(slot)}» ya está aplicada.${omitted}`;
+    refreshBoardControls();
+    refreshInterface();
+    return { ok: true, moved: 0, sold: plan.sold, displaced: 0 };
+  }
+  clearDrag();
+  selectedTower = null;
+  state.towers = new Map();
+  state.reserve = new Map();
+  for (const key of [...plan.target.keys()].sort((a, b) => a - b)) putTower(key, plan.target.get(key));
+  // Torres que la estrategia no conoce y estorbaban: se apartan solas, a la reserva si hay sitio.
+  const benched = plan.displaced.filter(item => isReserve(item.to)).length, shifted = plan.displaced.length - benched;
+  const aside = [benched ? `${benched === 1 ? "1 torre que no forma parte de ella pasó" : `${benched} torres que no forman parte de ella pasaron`} a la reserva` : "",
+    shifted ? `${shifted === 1 ? "1 se movió" : `${shifted} se movieron`} a una casilla libre porque la reserva está llena` : ""].filter(Boolean).join(" y ");
+  ui.message.textContent = `«${strategyLabel(slot)}» aplicada: ${plan.moves.length === 1 ? "1 torre cambió" : `${plan.moves.length} torres cambiaron`} de casilla sin gastar oro.` +
+    `${aside ? ` ${aside[0].toUpperCase()}${aside.slice(1)}.` : ""}${omitted}`;
+  gameAudio.play("move");
+  refreshBoardControls();
+  refreshInterface();
+  return { ok: true, moved: plan.moves.length, sold: plan.sold, displaced: plan.displaced.length };
+}
+
+function strategyButton(id, text, action, className = "") {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.id = id;
+  button.className = className;
+  button.textContent = text;
+  button.addEventListener("click", action);
+  return button;
+}
+
+// Dibuja el botón «Estrategias», los nombres guardados (botones que aplican) y el panel con los dos espacios.
+function refreshStrategies() {
+  const ready = canMoveTowers();
+  // En combate nada de esto puede cambiar: se dibuja una vez (botones desactivados) y no se recalcula hasta la preparación.
+  if (!ready && strategyIdle === level.id) return;
+  strategyIdle = ready ? null : level.id;
+  if (!ready) { strategyRenaming = null; strategyConfirm = null; strategyConflict = null; }
+  const saved = state.strategies.map(Boolean);
+  const plans = state.strategies.map((strategy, slot) => strategy && strategyPlan(slot));
+  const matches = plans.map(plan => Boolean(plan) && !plan.moves.length && !plan.displaced.length && !plan.conflicts.length);
+  // Las casillas en conflicto siguen señaladas hasta que dejan de estorbar.
+  let blocked = [];
+  if (strategyConflict && state.strategies[strategyConflict.slot]) blocked = strategyPlan(strategyConflict.slot).conflicts.map(conflict => conflict.site);
+  if (!blocked.length) strategyConflict = null;
+  const marked = level.id + ":" + blocked.join();
+  if (marked !== strategyMarked) { // Solo se toca el tablero cuando cambia lo señalado.
+    strategyMarked = marked;
+    siteButtons.forEach((button, site) => button.classList.toggle("conflict", blocked.includes(site)));
+    reserveButtons.forEach((button, slot) => button.classList.toggle("conflict", blocked.includes(RESERVE_BASE + slot)));
+  }
+
+  const status = !saved.some(Boolean) ? "Guarda una distribución en cada espacio para alternar con un clic."
+    : blocked.length ? `«${strategyLabel(strategyConflict.slot)}» no se aplicó: ${keyName(blocked[0])}${blocked.length > 1 ? ` y ${blocked.length - 1} más` : ""} ` +
+      "la ocupa una torre nueva y no queda sitio para apartarla. Vende una torre o actualiza la estrategia."
+    : matches.some(Boolean) ? `Distribución actual: ${state.strategies.map((s, slot) => matches[slot] ? strategyLabel(slot) : null).filter(Boolean).join(" y ")}`
+    : "Distribución modificada";
+  const signature = JSON.stringify([ready, strategyPanelOpen, strategyRenaming, strategyConfirm, state.strategies.map(s => s && s.name), plans.map(plan => plan && [plan.saved, plan.moves.length, plan.displaced.length, plan.conflicts.length, plan.extra]), state.strategies.map(s => s && s.places.filter(pair => isReserve(pair[1])).length), level.id]);
+  if (signature + status === strategyDrawn) return; // Sin cambios: no se rehace (se perdería lo que se esté escribiendo).
+  strategyDrawn = signature + status;
+  ui["strategy-status"].hidden = !status;
+  ui["strategy-status"].textContent = status;
+  ui["strategy-status"].classList.toggle("modified", status === "Distribución modificada");
+  ui["strategy-status"].classList.toggle("blocked", blocked.length > 0);
+  ui["strategies-toggle"].setAttribute("aria-expanded", String(strategyPanelOpen));
+  ui["strategies-panel"].hidden = !strategyPanelOpen;
+
+  // Los tres nombres siempre a la vista: pulsar uno aplica esa distribución (o, si está vacía, abre el panel).
+  ui["strategy-quick"].replaceChildren(...state.strategies.map((strategy, slot) => {
+    const button = strategyButton(`strategy-apply-${slot + 1}`, strategyLabel(slot), () => applyStrategy(slot),
+      "strategy-apply" + (matches[slot] ? " active" : "") + (strategy ? "" : " empty"));
+    button.disabled = !ready;
+    button.title = !ready ? "Solo entre oleadas" : strategy ? "Aplicar esta distribución (las torres se mueven gratis)" : "Espacio vacío: guarda aquí la distribución actual";
+    button.setAttribute("aria-pressed", String(matches[slot]));
+    if (!strategy) {
+      const tag = document.createElement("small");
+      tag.textContent = "vacía";
+      button.append(tag);
+    }
+    return button;
+  }));
+
+  ui["strategies-panel"].replaceChildren(...state.strategies.map((strategy, slot) => {
+    const row = document.createElement("div");
+    row.className = "strategy-slot";
+    const label = document.createElement("span");
+    label.className = "strategy-slot-name";
+    const parts = [label];
+    if (!strategy) {
+      label.textContent = `${strategyLabel(slot)} · vacía`;
+      const save = strategyButton(`strategy-save-${slot + 1}`, "Guardar distribución actual", () => saveStrategy(slot));
+      save.disabled = !ready;
+      parts.push(save);
+    } else if (strategyRenaming === slot) {
+      label.textContent = `${slot + 1} ·`;
+      const input = document.createElement("input");
+      input.type = "text";
+      input.id = `strategy-name-${slot + 1}`;
+      input.maxLength = STRATEGY_NAME_MAX;
+      input.value = strategy.name;
+      input.setAttribute("aria-label", `Nombre de la estrategia ${slot + 1}`);
+      const confirm = () => renameStrategy(slot, input.value);
+      input.addEventListener("keydown", event => {
+        if (event.key === "Enter") confirm();
+        if (event.key === "Escape") { event.stopPropagation(); strategyRenaming = null; refreshStrategies(); }
+      });
+      parts.push(input, strategyButton(`strategy-name-save-${slot + 1}`, "Guardar nombre", confirm));
+      Promise.resolve().then(() => { input.focus(); input.select?.(); }); // Cuando ya esté en la página.
+    } else {
+      const plan = plans[slot];
+      label.textContent = strategyLabel(slot);
+      const detail = document.createElement("span");
+      detail.className = "strategy-slot-detail";
+      const benched = strategy.places.filter(([id, key]) => isReserve(key)).length;
+      const count = `${plan.saved} torres${benched ? ` (${benched} en reserva)` : ""}`;
+      detail.textContent = matches[slot] ? `${count} · en uso`
+        : `${count} · ${plan.conflicts.length ? "destino bloqueado" : `${plan.moves.length + plan.displaced.length} por mover`}`;
+      const rename = strategyButton(`strategy-rename-${slot + 1}`, "Renombrar", () => { strategyRenaming = slot; strategyConfirm = null; refreshStrategies(); });
+      const pending = strategyConfirm === slot;
+      const update = strategyButton(`strategy-update-${slot + 1}`, pending ? "Confirmar: sustituir" : "Actualizar", () => {
+        if (strategyConfirm === slot) saveStrategy(slot);
+        else { strategyConfirm = slot; strategyRenaming = null; ui.message.textContent = `Pulsa otra vez para sustituir «${strategyLabel(slot)}» por la distribución actual.`; refreshStrategies(); }
+      }, pending ? "confirm" : "");
+      update.title = "Sustituye esta estrategia por la distribución que hay ahora en el tablero";
+      rename.disabled = !ready;
+      update.disabled = !ready || (matches[slot] && plan.extra === 0);
+      parts.push(detail, rename, update);
+    }
+    row.append(...parts);
+    return row;
+  }));
+}
+
+ui["strategies-toggle"].addEventListener("click", () => {
+  strategyPanelOpen = !strategyPanelOpen;
+  strategyRenaming = null;
+  strategyConfirm = null;
+  refreshStrategies();
+});
 
 function useSite(index) {
   if (siteButtons[index].disabled) return;
@@ -554,17 +1239,11 @@ function useSite(index) {
     else selectTower(index);
     return;
   } else if (selectedTower !== null && canMoveTowers()) {
-    const tower = state.towers.get(selectedTower);
-    Object.assign(tower, level.sites[index]);
-    state.towers.delete(selectedTower);
-    state.towers.set(index, tower);
-    selectedTower = null;
-    ui.message.textContent = "Torre reubicada sin gastar oro.";
-    gameAudio.play("move");
+    moveSelectedTo(index);
   } else if (state.gold >= cost) {
     state.gold -= cost;
     state.towers.set(index, {
-      ...level.sites[index], type: towerType, rank: 1, invested: cost, cooldown: 0, angle: -Math.PI / 2,
+      ...level.sites[index], id: state.nextTowerId++, type: towerType, rank: 1, invested: cost, cooldown: 0, angle: -Math.PI / 2,
     });
     ui.message.textContent = `${definition.name} construida.`;
     gameAudio.play("build");
@@ -584,7 +1263,13 @@ function refreshBoardControls() {
     : "Construye en cualquier casilla libre fuera del camino.";
   const menu = ui["placement-tools"];
   menu.hidden = !movable || selectedTower === null || Boolean(towerDrag?.active);
-  if (!menu.hidden) {
+  if (!menu.hidden && isReserve(selectedTower)) { // Torre de la reserva: el menú sale abajo, sobre su casilla.
+    const slot = selectedTower - RESERVE_BASE, right = slot >= RESERVE_SLOTS / 2;
+    menu.style.left = right ? "auto" : `${slot / RESERVE_SLOTS * 100}%`;
+    menu.style.right = right ? `${(RESERVE_SLOTS - 1 - slot) / RESERVE_SLOTS * 100}%` : "auto";
+    menu.style.top = "auto";
+    menu.style.bottom = "6px";
+  } else if (!menu.hidden) {
     const { x, y } = level.sites[selectedTower];
     const right = x > RULES.columns / 2;
     const low = y > RULES.rows / 2;
@@ -595,8 +1280,8 @@ function refreshBoardControls() {
   }
   ui["cancel-move"].disabled = selectedTower === null;
   ui["remove-tower"].disabled = selectedTower === null;
-  const selected = level.sites[selectedTower];
-  const tower = state.towers.get(selectedTower);
+  const tower = towerAt(selectedTower);
+  const selected = Boolean(tower);
   const cost = tower && tower.rank < 4 && (tower.rank < 3 || tower.branch) ? upgradeCost(tower) : 0;
   ui["target-mode"].hidden = !tower;
   ui["target-mode"].textContent = `Objetivo · ${TARGET_MODES[tower?.mode ?? "first"]}`;
@@ -638,18 +1323,19 @@ function refreshBoardControls() {
       button.removeAttribute("aria-pressed");
     }
   });
+  refreshReserve();
   saveGame();
 }
 
 ui["target-mode"].addEventListener("click", () => {
-  const tower = state.towers.get(selectedTower);
+  const tower = towerAt(selectedTower);
   if (!tower || !canMoveTowers()) return;
   const modes = Object.keys(TARGET_MODES);
   tower.mode = modes[(modes.indexOf(tower.mode ?? "first") + 1) % modes.length];
   refreshBoardControls();
 });
 ["branch-a", "branch-b"].forEach((id, index) => ui[id].addEventListener("click", () => {
-  const tower = state.towers.get(selectedTower);
+  const tower = towerAt(selectedTower);
   if (!tower || !canMoveTowers() || tower.rank < 3 || tower.branch) return;
   tower.branch = BRANCHES[tower.type][index];
   tower.stats = { ...TOWERS[tower.type], ...tower.branch };
@@ -658,7 +1344,7 @@ ui["target-mode"].addEventListener("click", () => {
 
 ui["cancel-move"].addEventListener("click", cancelMove);
 ui["upgrade-tower"].addEventListener("click", () => {
-  const tower = state.towers.get(selectedTower);
+  const tower = towerAt(selectedTower);
   if (!level.upgrades || !canMoveTowers() || !tower || tower.rank >= 4 || (tower.rank === 3 && !tower.branch)) return;
   const cost = upgradeCost(tower);
   if (state.gold < cost) return;
@@ -673,9 +1359,9 @@ ui["upgrade-tower"].addEventListener("click", () => {
 ui["remove-tower"].addEventListener("click", () => {
   if (!canMoveTowers() || selectedTower === null) return;
   clearDrag();
-  const cost = state.towers.get(selectedTower).invested;
+  const cost = towerAt(selectedTower).invested;
   const refund = Math.round(cost * SELL_REFUND);
-  state.towers.delete(selectedTower);
+  takeTower(selectedTower);
   selectedTower = null;
   state.gold += refund;
   gameAudio.play("sell");
@@ -756,9 +1442,12 @@ function refreshInterface() {
   ui["wave-warning"].hidden = !warning;
   ui.blessings.hidden = state.phase !== "ready" || !state.blessingDue;
   for (const key of BLESSING_KEYS) {
-    ui[`bless-${key}-count`].textContent = state.blessings[key] ? `×${state.blessings[key]}` : "";
+    const full = state.blessings[key] >= (BLESSINGS[key].max ?? Infinity);
+    ui[`bless-${key}-count`].textContent = full ? `×${blessingCount(key)} · máximo` : state.blessings[key] ? `×${state.blessings[key]}` : "";
+    ui[`bless-${key}`].disabled = full;
   }
-  ui.start.disabled = state.phase !== "ready" || state.blessingDue;
+  refreshMordor();
+  ui.start.disabled = state.phase !== "ready" || state.blessingDue || mordorDue();
   ui.pause.disabled = state.phase !== "running";
   ui.speed.disabled = ended;
   ui["result-overlay"].hidden = !ended;
@@ -769,6 +1458,7 @@ function refreshInterface() {
   ui.pause.textContent = state.paused ? "Reanudar" : "Pausar";
   ui["start-label"].textContent = state.waveIndex === 0 ? "Enviar oleada" : "Enviar siguiente oleada";
   refreshShop();
+  refreshStrategies();
   saveGame();
 }
 
@@ -793,11 +1483,18 @@ ui.reinforce.addEventListener("click", () => {
   refreshBoardControls();
 });
 
+// Nombre y efecto de cada tarjeta salen de BLESSINGS: la pantalla no puede decir otra cosa que lo que ocurre.
+for (const key of BLESSING_KEYS) {
+  const set = (selector, text) => { const node = ui[`bless-${key}`].querySelector(selector); if (node) node.textContent = text; };
+  set("strong", BLESSINGS[key].name);
+  set("small", BLESSINGS[key].text(BLESSINGS[key].value) + (BLESSINGS[key].max ? ` (máx. ${BLESSINGS[key].max})` : ""));
+}
+for (const power of MORDOR_KEYS) ui[`mordor-${power}`].addEventListener("click", () => chooseMordor(power));
 for (const key of BLESSING_KEYS) {
   ui[`bless-${key}`].addEventListener("click", () => {
-    if (state.phase !== "ready" || !state.blessingDue) return;
+    if (state.phase !== "ready" || !state.blessingDue || state.blessings[key] >= (BLESSINGS[key].max ?? Infinity)) return;
     state.blessings[key]++;
-    if (key === "mend") state.health = Math.min(RULES.maxHealth, state.health + BLESSING.mend);
+    if (key === "mend") state.health = Math.min(RULES.maxHealth, state.health + BLESSINGS.mend.value);
     state.blessingDue = false;
     gameAudio.play("blessing");
     refreshInterface();
@@ -805,7 +1502,7 @@ for (const key of BLESSING_KEYS) {
 }
 
 ui.start.addEventListener("click", () => {
-  if (state.phase !== "ready" || state.blessingDue) return;
+  if (state.phase !== "ready" || state.blessingDue || mordorDue()) return;
   clearDrag();
   selectedTower = null;
   gameAudio.unlock();
@@ -827,6 +1524,7 @@ function resetMatch() {
   state = newGame();
   state.currentWave = endlessWave(0);
   state.nextWave = endlessWave(1);
+  strategyConflict = strategyRenaming = strategyConfirm = null;
   preview = null;
   selectedTower = null;
   towerType = "watch";
@@ -861,14 +1559,15 @@ ui["result-new"].addEventListener("click", () => { clearSave(); resetMatch(); })
 
 document.addEventListener("pointerdown", event => {
   if (selectedTower === null || !event.target?.closest) return;
-  if (event.target.closest(".tower-menu, .site, .tower-card")) return;
+  if (event.target.closest(".tower-menu, .site, .tower-card, .reserve-slot")) return;
   cancelMove();
 });
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") cancelMove();
   if (event.repeat) return;
-  if (!event.ctrlKey && !event.altKey && !event.metaKey) {
+  const typing = Boolean(event.target?.closest?.("input, textarea")); // Escribiendo un nombre: las letras no son atajos.
+  if (!typing && !event.ctrlKey && !event.altKey && !event.metaKey) {
     if (event.key.toLowerCase() === "f") changeSpeed();
     const type = Object.keys(TOWERS)[Number(event.key) - 1];
     if (type) selectTowerType(type);
@@ -903,7 +1602,7 @@ function pickTarget(tower, stats) {
   let target, best = Infinity;
   for (const enemy of state.enemies) {
     const flying = ENEMIES[enemy.type].flying;
-    if (enemy.health <= 0 || (stats.slow && ENEMIES[enemy.type].steadfast) || (stats.groundOnly && flying) || (stats.airOnly && !flying)) continue;
+    if (enemy.health <= 0 || (stats.slow && unstoppable(enemy)) || (stats.groundOnly && flying) || (stats.airOnly && !flying)) continue;
     if (Math.hypot(enemy.x - tower.x, enemy.y - tower.y) > range) continue;
     const remaining = enemy.route.length - enemy.distance;
     let priority = remaining;
@@ -927,8 +1626,9 @@ function update(seconds) {
   state.waveTime += seconds;
   while (state.spawned < wave.spawns.length && wave.spawns[state.spawned].time <= state.waveTime) {
     const { enemy, path } = wave.spawns[state.spawned];
+    const late = Math.max(0, state.waveIndex - 19) ** 2;
     const strength = ENEMIES[enemy].boss
-      ? 0.8 + (state.waveIndex - 4) * 0.08 : 1 + state.waveIndex * 0.11 + 0.025 * Math.max(0, state.waveIndex - 19) ** 2;
+      ? bossStrength(state.waveIndex) : 1 + state.waveIndex * 0.11 + 0.025 * late;
     const maxHealth = Math.round(ENEMIES[enemy].health * strength);
     const health = state.wrath ? maxHealth * WRATH.factor : maxHealth;
     const route = ENEMIES[enemy].flying ? level.routes[path].flight : level.routes[path];
@@ -945,36 +1645,7 @@ function update(seconds) {
       if (tower.disabledTime === 0) gameAudio.play("recover", { x: tower.x });
     }
   }
-  // Estandarte del Señor de la Guerra: marcha → alza el estandarte (aviso, se detiene) → carga de la escolta.
-  for (const leader of state.enemies) {
-    const rally = ENEMIES[leader.type].rally;
-    if (!rally || leader.health <= 0) continue;
-    const escort = () => state.enemies.filter(ally => ally !== leader && ally.health > 0 && !ENEMIES[ally.type].boss &&
-      Math.hypot(ally.x - leader.x, ally.y - leader.y) <= rally.range);
-    if (leader.rallyPhase === "raise") {
-      leader.rallyTime += seconds;
-      if (leader.rallyTime >= rally.windup) {
-        const charged = escort();
-        for (const ally of charged) { ally.chargeTime = rally.duration; ally.chargeBonus = rally.bonus; }
-        leader.rallyPhase = "charge";
-        leader.rallyTime = 0;
-        gameAudio.play("charge", { x: leader.x });
-        ui.message.textContent = charged.length ? `¡La escolta carga! ${charged.length} ${charged.length === 1 ? "enemigo acelera" : "enemigos aceleran"} durante ${rally.duration} s.`
-          : "El estandarte cae en vacío: no quedaba escolta a su alcance.";
-      }
-    } else if (leader.rallyPhase === "charge") {
-      leader.rallyTime += seconds;
-      if (leader.rallyTime >= rally.duration) { leader.rallyPhase = null; leader.rallyClock = 0; }
-    } else {
-      leader.rallyClock = (leader.rallyClock ?? rally.cooldown - rally.first) + seconds;
-      if (leader.rallyClock >= rally.cooldown && escort().length) {
-        leader.rallyPhase = "raise";
-        leader.rallyTime = 0;
-        gameAudio.play("rally", { x: leader.x });
-        ui.message.textContent = "El Señor de la Guerra alza el estandarte: su escolta está a punto de cargar.";
-      }
-    }
-  }
+  bossManeuvers(seconds);
   const bells = Array.from(state.towers.values()).filter(tower => TOWERS[tower.type].slow && !tower.disabledTime);
   for (const bell of bells) {
     bell.focus = pickTarget(bell, TOWERS.bell);
@@ -1002,14 +1673,16 @@ function update(seconds) {
     }
     let rally = 1;
     if (enemy.chargeTime > 0) { rally += enemy.chargeBonus; enemy.chargeTime = Math.max(0, enemy.chargeTime - seconds); }
-    if (enemy.rallyPhase === "raise") rally = 0; // Plantado mientras alza el estandarte.
+    const plan = definition.maneuver;
+    if (plan && enemy.rallyPhase === "raise") rally = plan.hover ?? 0; // Casi parado mientras dura el aviso.
+    else if (plan && plan.kind !== "rally" && enemy.rallyPhase === "charge") rally *= 1 + plan.bonus;
     let slow = 0;
     for (const bell of bells) {
       if (Math.hypot(enemy.x - bell.x, enemy.y - bell.y) <= towerRange(bell.type, bell.rank, bell.branch)) {
         slow = Math.max(slow, TOWERS.bell.slow + (bell.branch?.slowBonus ?? 0) + (bell.focus === enemy ? 0.04 : 0) + (bell.rank - 1) * 0.04);
       }
     }
-    if (definition.steadfast) slow = 0;
+    if (unstoppable(enemy)) slow = 0;
     enemy.slowed = slow > 0;
     enemy.distance += definition.speed * rally * (1 - slow) * seconds;
     Object.assign(enemy, positionAt(enemy.route, enemy.distance));
@@ -1040,12 +1713,11 @@ function update(seconds) {
     if (stats.slow || tower.disabledTime) continue;
     tower.cooldown = Math.max(0, tower.cooldown - seconds);
     if (tower.cooldown > 0) continue;
-    const blessing = (tower.type === "catapult" ? 1 + state.blessings.damage * BLESSING.damage : 1) * (1 + state.blessings.power * BLESSING.power);
-    const damage = blessing * stats.damage * (stats.damageScale ?? 1) * (1 + (tower.rank - 1) * 0.32);
+    const damage = damageFactor(tower) * stats.damage * (stats.damageScale ?? 1) * (1 + (tower.rank - 1) * 0.32);
     const target = pickTarget(tower, stats);
     if (!target) continue;
     tower.angle = Math.atan2(target.y - tower.y, target.x - tower.x);
-    tower.cooldown = stats.interval * (stats.intervalScale ?? 1) * (1 - (tower.rank - 1) * 0.08) * (1 - BLESSING.haste) ** state.blessings.haste;
+    tower.cooldown = stats.interval * (stats.intervalScale ?? 1) * (1 - (tower.rank - 1) * 0.08) / attackRate();
     const hits = [];
     if (stats.splash) {
       for (const enemy of state.enemies) {
@@ -1053,15 +1725,15 @@ function update(seconds) {
           hits.push([enemy, hitEnemy(enemy, damage, stats.armorPierce)]);
           if (stats.burnDamage && !ENEMIES[enemy.type].fireproof) {
             enemy.burnTime = stats.burnDuration;
-            enemy.burnDamage = stats.burnDamage * (1 + (tower.rank - 1) * 0.32);
+            enemy.burnDamage = burnFactor() * stats.burnDamage * (1 + (tower.rank - 1) * 0.32);
           }
         }
       }
     } else {
       hits.push([target, hitEnemy(target, damage, stats.armorPierce)]);
     }
-    if (stats.push && !ENEMIES[target.type].steadfast) {
-      target.distance = Math.max(0, target.distance - stats.push);
+    if (stats.push && !unstoppable(target)) {
+      target.distance = Math.max(0, target.distance - stats.push * (1 - (ENEMIES[target.type].pushResist ?? 0)));
       Object.assign(target, positionAt(target.route, target.distance));
     }
     fx.shot(tower, target, stats, hits);
@@ -1073,7 +1745,7 @@ function update(seconds) {
   for (const enemy of defeated) {
     fx.death(enemy, ENEMIES[enemy.type].color);
     gameAudio.play(ENEMIES[enemy.type].boss ? "bossDown" : "death", { enemy: enemy.type, x: enemy.x });
-    state.gold += Math.round(ENEMIES[enemy.type].reward * (level.rewardScale ?? 1) * (1 + state.blessings.gold * BLESSING.gold) * lateGold());
+    state.gold += Math.round(ENEMIES[enemy.type].reward * (level.rewardScale ?? 1) * goldFactor());
     if (ENEMIES[enemy.type].disable) {
       let closest, best = Infinity;
       for (const tower of state.towers.values()) {
@@ -1086,7 +1758,7 @@ function update(seconds) {
       }
     }
     if (ENEMIES[enemy.type].boss) {
-      state.gold += 75;
+      state.gold += 75; // Premio fijo: no lo multiplican el botín ni la Riqueza.
       state.blessingDue = true;
     }
   }
@@ -1172,6 +1844,9 @@ function loadLevel(id = level.id) {
   try { localStorage.setItem(MAP_KEY, level.id); } catch { /* Sin almacenamiento. */ }
   siteButtons = level.sites.map(makeSiteButton);
   ui.sites.replaceChildren(...siteButtons);
+  reserveButtons = Array.from({ length: RESERVE_SLOTS }, (_, slot) => makeReserveButton(slot));
+  reserveDrawn = [];
+  ui.reserve.replaceChildren(...reserveButtons);
   ui["map-title"].textContent = level.name;
   ui["entrance-label"].textContent = level.entranceLabel;
   ui["level-tip"].textContent = level.tip ?? "";
@@ -1251,10 +1926,10 @@ function draw() {
   }
   const rangeSite = towerDrag?.active ? (towerDrag.target ?? selectedTower) :
     preview !== null && !siteButtons[preview].disabled ? preview : selectedTower;
-  if (rangeSite !== null) {
+  if (rangeSite !== null && !isReserve(rangeSite)) {
     const point = level.sites[rangeSite];
-    const tower = towerDrag?.active ? state.towers.get(towerDrag.origin)
-      : state.towers.get(rangeSite) ?? state.towers.get(selectedTower);
+    const tower = towerDrag?.active ? towerAt(towerDrag.origin)
+      : state.towers.get(rangeSite) ?? towerAt(selectedTower);
     const type = tower?.type ?? towerType;
     battlefield.coverage(ctx, point, towerRange(type, tower?.rank, tower?.branch), TOWERS[type], level.routes);
   }
@@ -1464,7 +2139,9 @@ if (devMode) {
       refreshInterface();
       refreshBoardControls();
     },
-    startWave() { if (state.phase !== "ready" || state.blessingDue) throw new Error("La partida no está preparada"); ui.start.click(); },
+    startWave() { if (state.phase !== "ready" || state.blessingDue || mordorDue()) throw new Error("La partida no está preparada"); ui.start.click(); },
+    chooseMordor(power) { if (!chooseMordor(power)) throw new Error("No se puede elegir ese poder de Mordor ahora"); },
+    chooseBlessing(key) { if (!state.blessingDue || !BLESSINGS[key]) throw new Error("No hay bendición pendiente"); ui[`bless-${key}`].click(); },
     upgradeTower(col, row) {
       const index = level.sites.findIndex(site => site.x === col - 0.5 && site.y === row - 0.5);
       if (index < 0 || !state.towers.has(index)) throw new Error("No existe la torre");
@@ -1475,6 +2152,17 @@ if (devMode) {
       if (state.towers.get(index).rank === rank) throw new Error("No se pudo mejorar la torre");
     },
     getSave() { return localStorage.getItem(saveKey()); },
+    // Estrategias (espacios 1 y 2). Devuelven { ok, reason?, moved?, sold?, sites? } sin lanzar errores.
+    saveStrategy(slot, name) { return saveStrategy(slot - 1, name); },
+    applyStrategy(slot) { return applyStrategy(slot - 1); },
+    // Cada torre con su clave: «site» es la casilla del tablero o 1000 + casilla de la reserva (reserve: true).
+    useReserve(slot) { useReserve(slot - 1); },
+    getLayout() {
+      return allPlaces().map(([site, tower]) => ({ id: towerId(tower), site, reserve: isReserve(site), col: isReserve(site) ? null : tower.x + 0.5, row: isReserve(site) ? null : tower.y + 0.5, type: tower.type,
+        rank: tower.rank, mode: tower.mode ?? "first", invested: tower.invested, branch: tower.branch ? BRANCHES[tower.type].indexOf(tower.branch) : null }));
+    },
+    renameStrategy(slot, name) { return renameStrategy(slot - 1, name); },
+    getStrategies() { return state.strategies.map((strategy, slot) => strategy && { name: strategy.name, label: strategyLabel(slot), places: strategy.places.map(pair => pair.slice()), active: strategyMatches(slot) }); },
     setResolution(factor) {
       if (!RESOLUTIONS.includes(factor)) throw new Error("Resolución inválida");
       setResolution(factor);
@@ -1495,7 +2183,9 @@ if (devMode) {
       return { gold: state.gold, lives: state.health, wave: state.waveIndex + 1, enemiesAlive: state.enemies.length,
         fps: { min: ordered.length ? ordered[0] : null, p1: ordered.length ? ordered[Math.ceil(ordered.length * 0.01) - 1] : null, average: elapsed ? devFrameTimes.length / elapsed : null },
         wrath: { cost: wrathCost(), used: state.wrath }, effects: fx.counts(), result: state.phase, level: level.id,
-        resolution, towers: state.towers.size, blessings: { ...state.blessings } };
+        resolution, towers: state.towers.size, reserve: state.reserve.size, blessings: { ...state.blessings },
+        mordor: { active: mordorActive(), until: state.mordor.until, used: mordorUsed().slice(), due: mordorDue(), line: mordorLine() },
+        factors: { gold: goldFactor(), attackRate: attackRate(), burn: burnFactor() } };
     },
   });
 }

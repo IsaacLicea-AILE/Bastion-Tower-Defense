@@ -18,7 +18,8 @@ function defend(strategy, seed, limit, map) {
   const history = [];
   while (state.phase === "ready" && history.length < limit) {
     const wave = state.waveIndex + 1;
-    if (state.blessingDue) ui["bless-gold"].handlers.click();
+    if (state.blessingDue) ui[state.blessings.gold < BLESSINGS.gold.max ? "bless-gold" : "bless-power"].handlers.click();
+    if (mordorDue()) chooseMordor(MORDOR_KEYS.find(power => !mordorUsed().includes(power)));
     const cannons = strategy === "cannon" && wave >= 10;
     if (cannons && wave === 10) {
       for (const index of [...state.towers.keys()]) {

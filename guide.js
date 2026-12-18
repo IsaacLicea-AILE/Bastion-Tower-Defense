@@ -57,28 +57,28 @@ const guide = (() => {
     },
     ram: {
       name: "Ariete",
-      traits: "Mucha vida, armadura del 35 % e imparable: no le afectan la lentitud del campanario ni el empuje del cañón. Es lento.",
+      traits: "Mucha vida, armadura del 25 % e imparable: no le afectan la lentitud del campanario ni el empuje del cañón. Es lento, llegan como mucho 6 por oleada y cada uno quita 1 de integridad.",
       best: ["ballista", "cannon", "trebuchet", "oil"],
       worst: ["watch", "catapult", "bell"],
-      tip: "La ballesta y el cañón perforan toda su armadura. Como es lento, el trabuquete acierta siempre y el fuego del caldero le dura mucho. Guarda la Ira del Rey para las oleadas de arietes.",
+      tip: "La ballesta y el cañón perforan casi toda su armadura. Como es lento, el trabuquete acierta siempre y el fuego del caldero le dura mucho.",
     },
     dragon: {
       name: "Dragón joven (jefe)",
-      traits: "Vuela y es inmune al fuego. Cuesta 2 de integridad si llega.",
+      traits: `Vuela y es inmune al fuego. Al 40 % del vuelo se queda casi quieto batiendo las alas durante 1,5 s (anillo azul) y después se lanza al doble de velocidad durante 2 s. Quita ${BOSS_LIVES} de integridad si llega.`,
       best: ["harpoon", "ballista", "watch"],
       worst: ["oil", "catapult", "cannon", "trebuchet"],
-      tip: "El arpón con la especialización Cazadragones es la mejor respuesta. Ten al menos dos arpones antes de la oleada 10.",
+      tip: "Coloca los arpones de forma que cubran el punto donde se detiene a batir las alas: es cuando más daño recibe. Si los pones junto al portón, pasará por delante lanzado y apenas dispararán. Un campanario en el tramo siguiente acorta lo que avanza. El arpón Cazadragones es la mejor respuesta.",
     },
     giant: {
       name: "Gigante (jefe)",
-      traits: "Muchísima vida, lento y con armadura ligera. Cuesta 2 de integridad si llega.",
+      traits: `Muchísima vida, lento y con armadura ligera. El empuje del cañón solo lo mueve la mitad. A mitad de camino se afianza durante 1,5 s (anillo de polvo) y después embiste 4 s sin que lo frenen campanas ni cañones. Quita ${BOSS_LIVES} de integridad si llega.`,
       best: ["trebuchet", "cannon", "ballista"],
       worst: ["watch"],
-      tip: "Su lentitud lo hace blanco fácil para el trabuquete. El campanario lo mantiene más tiempo en rango.",
+      tip: "Campanas y cañones sirven antes de la mitad del camino: ahí lo retienen bajo fuego. Para el tramo de la embestida necesitas daño puro (trabuquete, ballesta en «Más fuerte», caldero). Si todo tu freno está junto al portón, lo cruzará sin enterarse.",
     },
     commander: {
       name: "Señor de la guerra (jefe)",
-      traits: "Armadura del 62 %. Cada cierto tiempo se detiene y alza el estandarte; un instante después, la escolta que tenga cerca carga un 60 % más rápido durante 4 s. Cuesta 2 de integridad si llega.",
+      traits: `Armadura del 62 %. Cada cierto tiempo se detiene y alza el estandarte; un instante después, la escolta que tenga cerca carga un 60 % más rápido durante 4 s. El empuje del cañón solo lo mueve la mitad. Quita ${BOSS_LIVES} de integridad si llega.`,
       best: ["ballista", "cannon", "oil"],
       worst: ["watch", "catapult"],
       tip: "Cuando veas el estandarte en alto y el anillo dorado, tienes poco más de un segundo: frena a la escolta con un campanario o elimínala antes de que cargue. A él solo le hacen daño de verdad las torres que perforan armadura.",
@@ -176,10 +176,42 @@ const guide = (() => {
     return card;
   }
 
+  // Bendiciones: los textos de efecto salen de BLESSINGS y MORDOR (game.js), los mismos valores que aplica el juego.
+  function plainCard(title, facts, paragraphs) {
+    const card = document.createElement("article");
+    card.className = "guide-card";
+    card.innerHTML = `
+      <div class="guide-body">
+        <h4>${title}</h4>
+        <p class="guide-facts effect">${facts}</p>
+        ${paragraphs.map(text => `<p>${text}</p>`).join("")}
+      </div>`;
+    return card;
+  }
+
+  function blessingCard(key) {
+    const info = BLESSINGS[key];
+    const limit = info.max ? `Cuenta hasta ${info.max} veces (máximo ${key === "range" ? "+" + String(info.value * info.max).replace(".", ",") : "+" + percent(info.value * info.max)})` : key === "mend" ? "Efecto inmediato" : "Se acumula sin tope";
+    return plainCard(info.name, `${info.text(info.value)} · ${limit}`, [info.tip]);
+  }
+
+  function mordorCard() {
+    const powers = Object.values(MORDOR.powers).map(power => `<b>${power.name}:</b> ${power.text(power.value)}.`);
+    return plainCard(`${MORDOR.name} (bendición temporal)`,
+      `Desde la preparación de la oleada ${MORDOR.from} · una elección cada ${MORDOR.every} oleadas · dura ${MORDOR.duration} oleadas`,
+      [...powers, "Eliges el orden. Cada poder solo puede usarse una vez por ciclo de tres elecciones; después vuelven los tres. " +
+        "Se suma a las bendiciones del Rey, vale también para las torres que construyas o mejores mientras dura y se conserva al recargar o reintentar la oleada."]);
+  }
+
+  function blessingCards() {
+    const intro = plainCard("Bendiciones del Rey", "Una por cada jefe derrotado · duran toda la partida",
+      ["Las especializadas (catapultas, campanarios) dan más a su torre que las generales a todas. Las que tienen máximo dejan de ofrecerse al alcanzarlo."]);
+    return [intro, ...Object.keys(BLESSINGS).map(blessingCard), mordorCard()];
+  }
+
   function render() {
-    list.replaceChildren(...(current === "enemies"
-      ? Object.keys(ENEMIES).map(enemyCard)
-      : Object.keys(TOWERS).map(towerCard)));
+    list.replaceChildren(...(current === "enemies" ? Object.keys(ENEMIES).map(enemyCard)
+      : current === "towers" ? Object.keys(TOWERS).map(towerCard) : blessingCards()));
     for (const tab of tabs) tab.setAttribute("aria-selected", String(tab.dataset.guideTab === current));
   }
 

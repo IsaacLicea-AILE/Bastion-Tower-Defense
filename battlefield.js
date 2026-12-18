@@ -625,7 +625,9 @@ const battlefield = (() => {
       poly(ctx, [-0.03, 0.07, 0.0, 0.11, 0.02, 0.06, 0.05, 0.1, 0.06, 0.04, 0.0, 0.03], C.gold, OUT, 0.012);
     },
     giant(ctx, u, p) {
-      ctx.scale(1.9, 1.9);
+      if (u.rallyPhase === "raise") { const shake = Math.sin(now() * 40) * 0.008; ctx.translate(shake, 0); ctx.scale(2.05, 1.7); }
+      else if (u.rallyPhase === "charge") ctx.scale(2.05, 2.05);
+      else ctx.scale(1.9, 1.9);
       person(ctx, { body: "#7c6a4a", head: "#9aa572", arm: "#9aa572" }, p * 0.7);
       line(ctx, 0.0, 0.13, 0.24, 0.2, C.woodDark, 0.05);
       disc(ctx, 0.25, 0.21, 0.06, C.wood);
@@ -701,7 +703,8 @@ const battlefield = (() => {
     },
     dragon(ctx, u) {
       ctx.scale(1.6, 1.6);
-      const flap = Math.sin(now() * 6 + u.distance);
+      const gust = u.rallyPhase === "raise";
+      const flap = gust ? Math.sin(now() * 13) * 1.9 : Math.sin(now() * (u.rallyPhase === "charge" ? 3 : 6) + u.distance);
       for (const s of [-1, 1]) {
         poly(ctx, [0.06, s * 0.04, -0.02, s * (0.34 + 0.08 * flap), -0.14, s * (0.3 + 0.06 * flap), -0.2, s * (0.18 + 0.04 * flap), -0.12, s * 0.05], "#8f2b22");
         line(ctx, 0.04, s * 0.05, -0.02, s * (0.33 + 0.08 * flap), "#5d1a14", 0.015);
@@ -762,7 +765,9 @@ const battlefield = (() => {
       const flicker = 0.5 + 0.5 * Math.sin(now() * 14 + unit.distance * 9);
       disc(ctx, 0, 0, (0.25 + 0.03 * flicker) * big, `rgba(255, 120, 30, ${(0.25 + 0.2 * flicker).toFixed(2)})`, null);
     }
-    if (stats.rally) rallyRing(ctx, unit, stats.rally);
+    const plan = stats.maneuver;
+    if (plan?.kind === "rally") rallyRing(ctx, unit, plan);
+    else if (plan) maneuverRing(ctx, unit, plan);
     if (unit.chargeTime > 0) { // Escolta en plena carga: resplandor dorado bajo los pies.
       const pulse = 0.5 + 0.5 * Math.sin(now() * 16);
       disc(ctx, 0, 0.02, (0.26 + 0.03 * pulse) * big, `rgba(255, 205, 90, ${(0.3 + 0.2 * pulse).toFixed(2)})`, "#ffd76a", 0.02);
@@ -787,7 +792,18 @@ const battlefield = (() => {
       }
       ctx.restore();
     }
-    if (stats.rally) { ctx.save(); ctx.scale(1.3, 1.3); standard(ctx, unit, stats.rally); ctx.restore(); }
+    if (plan?.kind === "rally") { ctx.save(); ctx.scale(1.3, 1.3); standard(ctx, unit, plan); ctx.restore(); }
+    else if (plan && unit.rallyPhase === "charge") { // Dragón lanzado o gigante embistiendo: estela tras él.
+      ctx.save();
+      ctx.rotate(angle);
+      const slide = (now() * 3) % 1, tint = MANEUVER_TINT[plan.kind];
+      for (let i = 0; i < 4; i++) {
+        const x = -0.34 - (i + slide) * 0.13;
+        ctx.globalAlpha = Math.max(0, 0.9 - (i + slide) * 0.24);
+        poly(ctx, [x, -0.17, x + 0.1, 0, x, 0.17, x + 0.04, 0], tint.trail, null);
+      }
+      ctx.restore();
+    }
     ctx.restore();
     if (bar) healthBar(ctx, unit, stats);
   }
@@ -797,6 +813,42 @@ const battlefield = (() => {
     if (unit.rallyPhase === "raise") return Math.min(1, unit.rallyTime / (rally.windup * 0.55));
     if (unit.rallyPhase === "charge") return Math.max(0, 1 - Math.max(0, unit.rallyTime - (rally.duration - 0.5)) / 0.5);
     return 0;
+  }
+
+  const MANEUVER_TINT = {
+    gust: { fill: "170, 215, 255", line: "215, 238, 255", trail: "#cfe8ff", radius: 0.95 },
+    brace: { fill: "224, 150, 80", line: "255, 206, 150", trail: "#ffb066", radius: 0.8 },
+  };
+
+  // Aviso del dragón (batida) y del gigante (se afianza): anillos que laten y una cuenta atrás que se cierra sobre
+  // el jefe; al terminar, una onda marca el arranque. Durante la embestida, el gigante lleva un cerco fijo: nada lo frena.
+  function maneuverRing(ctx, unit, plan) {
+    const tint = MANEUVER_TINT[plan.kind], radius = tint.radius;
+    if (unit.rallyPhase === "raise") {
+      const t = Math.min(1, unit.rallyTime / plan.windup);
+      ctx.save();
+      ctx.fillStyle = `rgba(${tint.fill}, ${(0.1 + 0.2 * t).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 3; i++) { // Ráfagas (dragón) o polvo (gigante) que salen del centro.
+        const wave = (now() * 1.6 + i / 3) % 1;
+        ctx.strokeStyle = `rgba(${tint.line}, ${(0.75 * (1 - wave)).toFixed(2)})`;
+        ctx.lineWidth = 0.05 * (1 - wave) + 0.015;
+        ctx.beginPath(); ctx.arc(0, 0, radius * (0.3 + 0.9 * wave), 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.strokeStyle = `rgba(255, 250, 235, ${(0.35 + 0.6 * t).toFixed(2)})`;
+      ctx.lineWidth = 0.035;
+      ctx.beginPath(); ctx.arc(0, 0, radius * (1.7 - 0.7 * t), 0, Math.PI * 2); ctx.stroke(); // Cuenta atrás.
+      ctx.restore();
+    } else if (unit.rallyPhase === "charge") {
+      if (unit.rallyTime < 0.45) {
+        const t = unit.rallyTime / 0.45;
+        ctx.strokeStyle = `rgba(${tint.line}, ${(0.9 * (1 - t)).toFixed(2)})`;
+        ctx.lineWidth = 0.1 * (1 - t) + 0.02;
+        ctx.beginPath(); ctx.arc(0, 0, radius * (1 + 0.8 * t), 0, Math.PI * 2); ctx.stroke();
+      }
+      const pulse = 0.5 + 0.5 * Math.sin(now() * 12);
+      disc(ctx, 0, 0, 0.42 + 0.04 * pulse, `rgba(${tint.fill}, ${(0.22 + 0.14 * pulse).toFixed(2)})`, `rgba(${tint.line}, 0.9)`, 0.025);
+    }
   }
 
   // Aviso en el suelo: el alcance del estandarte se marca y un anillo se cierra sobre él hasta el momento de la carga.

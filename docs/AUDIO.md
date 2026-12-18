@@ -22,7 +22,7 @@ Suite de 32 compases en re dórico, 4/4, 88 BPM (`SCORE`, `CHORD`). Motivo del c
 
 - **Torres** (`SHOTS`, `IMPACTS`): lanzamiento e impacto separados, tres variantes, paneo según la columna. Variantes de especialización: bombarda, culebrina, racimo y las dos del campanario.
 - **Tropas** (`field`): señal de grupo cada tercio de segundo según los enemigos presentes; voces al caer en `DEATHS`.
-- **Señales tácticas** (`CUES`): `heal`, `disable`, `recover`, `escape`, `flock`, `wrath`, `rally` (estandarte en alto) y `charge` (la escolta carga), y la entrada de jefes en `BOSS_ENTER`.
+- **Señales tácticas** (`CUES`): `heal`, `disable`, `recover`, `escape`, `flock`, `wrath`, `rally` (estandarte en alto), `charge` (la escolta carga), `gust` y `dash` (el dragón bate las alas y se lanza), `brace` y `stampede` (el gigante se afianza y embiste), y la entrada de jefes en `BOSS_ENTER`.
 - **Mezcla:** seis buses por prioridad (alerta, habilidad, confirmación, arma, tropa, ambiente) con límite de voces propio. `escape` y `wrath` abren un hueco en música y armas (`duck`). El volumen relativo de cada sonido está en `TRIM`; se ajustó midiendo la salida.
 
 `game.js` informa con `gameAudio.play(señal, opciones)` y `gameAudio.scene({ phase, boss, pressure, family, counts, water })`.

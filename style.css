@@ -438,3 +438,65 @@ button:focus-visible, input:focus-visible { outline: 2px solid #ffdc8d; outline-
 .change-map:hover { color: #fff; border-color: var(--accent); }
 .sites.dragging .site.drop-target.occupied { outline: 2px dashed #ffd36b; outline-offset: -3px; }
 @media (max-width: 800px) { .map-list { grid-template-columns: 1fr; } }
+
+/* Estrategias: tres distribuciones guardadas de las torres, bajo la vista previa de la oleada. */
+.strategies { margin-top: 9px; }
+.strategy-quick { display: flex; flex-wrap: wrap; gap: 5px; }
+.strategies button {
+  min-height: 34px; padding: 5px 8px; border: 1px solid var(--stroke); border-radius: 7px;
+  background: var(--panel-deep); color: #f6ead2; font-size: .76rem; cursor: pointer;
+}
+.strategies button:hover:enabled { border-color: var(--accent); }
+.strategies button:disabled { opacity: .5; cursor: default; }
+#strategies-toggle { width: 100%; min-height: 28px; margin-top: 5px; padding-block: 3px; border-color: transparent; background: transparent; color: var(--muted); font-size: .74rem; text-align: start; }
+#strategies-toggle::after { content: "▾"; float: right; }
+#strategies-toggle[aria-expanded="true"] { color: #f6ead2; }
+#strategies-toggle[aria-expanded="true"]::after { content: "▴"; }
+.strategy-apply { flex: 1 1 auto; display: grid; gap: 1px; align-content: center; min-width: 0; padding-inline: 6px; font-size: .74rem; overflow-wrap: anywhere; font-weight: 700; text-align: start; line-height: 1.2; }
+.strategy-apply.active { border-color: #d4ad6a; background: #4a3d24; color: #ffe9b8; }
+.strategy-apply.empty { border-style: dashed; color: var(--muted); font-weight: 600; }
+.strategy-apply small { color: var(--muted); font-size: .66rem; font-weight: 500; }
+.strategy-status { margin-top: 5px; color: var(--muted); font-size: .76rem; }
+.strategy-status.modified { color: #ffcf8a; }
+.strategy-status.blocked { color: #ffb3a6; }
+.strategies-panel { display: grid; gap: 8px; margin-top: 4px; padding: 8px; border: 1px solid var(--stroke); border-radius: 8px; background: #0000002e; }
+.strategies-panel[hidden] { display: none; }
+.strategy-slot { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; }
+.strategy-slot-name { flex: 1 1 100%; color: #f6ead2; font-size: .8rem; font-weight: 700; overflow-wrap: anywhere; }
+.strategy-slot-detail { flex: 1 1 100%; margin-top: -3px; color: var(--muted); font-size: .74rem; }
+.strategy-slot input {
+  flex: 1 1 7rem; min-width: 0; min-height: 34px; padding: 4px 8px; border: 1px solid var(--accent); border-radius: 7px;
+  background: #10110f; color: #fff; font: inherit; font-size: .8rem;
+}
+.strategy-slot button.confirm { border-color: #e0a85a; color: #ffe0a8; }
+/* Casilla que impidió aplicar una estrategia: la ocupa una torre nueva. */
+.site.conflict { outline: 3px solid #ff7a66; outline-offset: -3px; background: #ff5a4433; animation: conflict-pulse 1s ease-in-out infinite; }
+@keyframes conflict-pulse { 50% { background: #ff5a4412; outline-color: #ffb3a6; } }
+@media (prefers-reduced-motion: reduce) { .site.conflict { animation: none; } }
+
+/* Torre de Mordor: bendición temporal de la fortaleza. */
+.mordor .blessings-card { border-color: #8a4a2c; background: radial-gradient(ellipse at 50% 0%, #3a2218, #171311 72%); }
+.mordor-icon { display: block; width: 64px; height: 64px; margin: 0 auto 2px; }
+.mordor .blessing.spent { opacity: .45; cursor: default; transform: none; }
+.mordor .blessing.spent:hover { border-color: var(--stroke); background: inherit; }
+.mordor .blessing-count { position: static; display: block; margin-top: 2px; color: #ffb38a; }
+.mordor-status { margin-top: 8px; padding: 6px 9px; border: 1px solid #8a4a2c; border-left-width: 4px; border-radius: 8px; background: #2a1812; color: #ffd0b0; font-size: .78rem; line-height: 1.35; }
+.blessing:disabled { opacity: .5; cursor: default; }
+.blessing:disabled:hover { transform: none; border-color: var(--stroke); }
+.guide-facts.effect { color: var(--accent); }
+
+/* Reserva: casillas fuera del mapa para guardar torres que no caben o no hacen falta en la estrategia actual. */
+.reserve-bar { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 6px 8px; border: 1px dashed var(--stroke); border-radius: 10px; background: #0000001f; }
+.reserve-title { flex: 1 1 150px; min-width: 0; color: #f6ead2; font-size: .8rem; line-height: 1.25; }
+.reserve-title span { margin-left: 4px; color: var(--accent); font-size: .74rem; }
+.reserve-title small { display: block; color: var(--muted); font-size: .68rem; }
+.reserve { display: grid; grid-template-columns: repeat(8, 44px); gap: 5px; }
+.reserve-slot { width: 44px; height: 44px; padding: 0; border: 1px solid #f3e3b833; border-radius: 8px; background: #f3e3b80d; cursor: pointer; touch-action: none; }
+.reserve-slot canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+.reserve-slot.occupied { border-color: #f3e3b866; background: #17201e; cursor: grab; }
+.reserve-slot:hover:enabled, .reserve-slot:focus-visible, .reserve-slot.drop-target { border-color: var(--accent); background: #ecce9133; }
+.reserve-slot[aria-pressed="true"] { border-color: var(--accent); background: #f0cf852e; box-shadow: 0 0 0 2px #f0cf8555; }
+.reserve.dragging .reserve-slot.drop-target.occupied { outline: 2px dashed #ffd36b; outline-offset: -3px; }
+.reserve-slot:disabled { opacity: .55; cursor: default; }
+.reserve-slot.conflict { outline: 3px solid #ff7a66; outline-offset: -3px; background: #ff5a4433; }
+@media (max-width: 650px) { .reserve-bar { flex-wrap: wrap; } .reserve { grid-template-columns: repeat(8, minmax(0, 1fr)); width: 100%; } .reserve-slot { width: auto; height: auto; aspect-ratio: 1; } }

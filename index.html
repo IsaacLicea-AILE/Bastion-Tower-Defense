@@ -100,12 +100,25 @@
               <h2 id="blessings-title">Bendición del rey</h2>
               <p class="blessings-sub">Elige una mejora para el resto de la partida</p>
               <div class="blessings-options">
-                <button type="button" class="blessing" id="bless-damage"><canvas class="blessing-icon" data-tower="catapult" width="96" height="96" aria-hidden="true"></canvas><strong>Fuerza de asedio</strong><small>Catapultas +15 % de daño</small><em class="blessing-count" id="bless-damage-count"></em></button>
-                <button type="button" class="blessing" id="bless-gold"><span class="blessing-icon coin" aria-hidden="true"></span><strong>Botín de guerra</strong><small>+20 % de oro por baja</small><em class="blessing-count" id="bless-gold-count"></em></button>
-                <button type="button" class="blessing" id="bless-range"><canvas class="blessing-icon" data-tower="bell" width="96" height="96" aria-hidden="true"></canvas><strong>Campanas lejanas</strong><small>Campanarios +0,4 de alcance</small><em class="blessing-count" id="bless-range-count"></em></button>
-                <button type="button" class="blessing" id="bless-power"><span class="blessing-icon glyph" aria-hidden="true">⚔</span><strong>Acero templado</strong><small>Todas las torres +6 % de daño</small><em class="blessing-count" id="bless-power-count"></em></button>
-                <button type="button" class="blessing" id="bless-haste"><span class="blessing-icon glyph" aria-hidden="true">⏳</span><strong>Manos diestras</strong><small>Todas las torres disparan 4 % más rápido</small><em class="blessing-count" id="bless-haste-count"></em></button>
-                <button type="button" class="blessing" id="bless-mend"><span class="blessing-icon glyph" aria-hidden="true">♥</span><strong>Albañiles del rey</strong><small>Recupera 2 de integridad</small><em class="blessing-count" id="bless-mend-count"></em></button>
+                <button type="button" class="blessing" id="bless-damage"><canvas class="blessing-icon" data-tower="catapult" width="96" height="96" aria-hidden="true"></canvas><strong></strong><small></small><em class="blessing-count" id="bless-damage-count"></em></button>
+                <button type="button" class="blessing" id="bless-gold"><span class="blessing-icon coin" aria-hidden="true"></span><strong></strong><small></small><em class="blessing-count" id="bless-gold-count"></em></button>
+                <button type="button" class="blessing" id="bless-range"><canvas class="blessing-icon" data-tower="bell" width="96" height="96" aria-hidden="true"></canvas><strong></strong><small></small><em class="blessing-count" id="bless-range-count"></em></button>
+                <button type="button" class="blessing" id="bless-power"><span class="blessing-icon glyph" aria-hidden="true">⚔</span><strong></strong><small></small><em class="blessing-count" id="bless-power-count"></em></button>
+                <button type="button" class="blessing" id="bless-haste"><span class="blessing-icon glyph" aria-hidden="true">⏳</span><strong></strong><small></small><em class="blessing-count" id="bless-haste-count"></em></button>
+                <button type="button" class="blessing" id="bless-mend"><span class="blessing-icon glyph" aria-hidden="true">♥</span><strong></strong><small></small><em class="blessing-count" id="bless-mend-count"></em></button>
+              </div>
+            </div>
+          </div>
+          <div class="blessings mordor" id="mordor" hidden role="dialog" aria-labelledby="mordor-title" aria-modal="true">
+            <div class="blessings-card">
+              <svg class="mordor-icon" viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="mordor-glow" cx="50%" cy="38%" r="55%"><stop offset="0" stop-color="#ff8a3c" stop-opacity=".55"/><stop offset="1" stop-color="#ff8a3c" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="26" r="26" fill="url(#mordor-glow)"/><path d="M14 60h36l-3-6H17z" fill="#15110f" stroke="#3b2a22" stroke-width="1.5"/><path d="M21 54l4-30h14l4 30z" fill="#231a17" stroke="#4a332a" stroke-width="1.5"/><path d="M22 24h20l2-7h-4v4h-4v-4h-4v4h-4v-4h-4v4h-4z" fill="#2c211d" stroke="#4a332a" stroke-width="1.5"/><path d="M24 17l-4-11 7 7zM40 17l4-11-7 7z" fill="#15110f" stroke="#4a332a" stroke-width="1.2"/><path d="M30 31h4v9h-4z" fill="#ffb347"/><path d="M29 46h6v8h-6z" fill="#0d0a09"/><path d="M26 28h2M36 28h2M25 42h2M37 42h2" stroke="#5b4034" stroke-width="1.5"/></svg>
+              <p class="blessings-eyebrow">Bendición temporal de la fortaleza</p>
+              <h2 id="mordor-title">Torre de Mordor</h2>
+              <p class="blessings-sub" id="mordor-sub"></p>
+              <div class="blessings-options">
+                <button type="button" class="blessing" id="mordor-fury"><span class="blessing-icon glyph" aria-hidden="true">🔥</span><strong></strong><small></small><em class="blessing-count"></em></button>
+                <button type="button" class="blessing" id="mordor-haste"><span class="blessing-icon glyph" aria-hidden="true">⚡</span><strong></strong><small></small><em class="blessing-count"></em></button>
+                <button type="button" class="blessing" id="mordor-wealth"><span class="blessing-icon coin" aria-hidden="true"></span><strong></strong><small></small><em class="blessing-count"></em></button>
               </div>
             </div>
           </div>
@@ -128,6 +141,10 @@
           </div>
         </div>
         <div class="map-label" aria-hidden="true"><span id="entrance-label">Entrada</span><span>Base</span></div>
+        <div class="reserve-bar" aria-label="Reserva de torres">
+          <p class="reserve-title"><strong>Reserva</strong> <span id="reserve-count">0 / 8</span><small>Fuera del mapa: aquí las torres no disparan. Arrástralas o usa las estrategias para alternarlas.</small></p>
+          <div id="reserve" class="reserve"></div>
+        </div>
         <p id="frame-rate" class="map-label" hidden></p>
       </section>
       <aside class="controls" aria-label="Controles de partida">
@@ -137,6 +154,13 @@
           <p id="lineup"></p>
           <p id="breach-report" hidden></p>
           <p id="wave-warning" class="wave-warning" hidden role="status"></p>
+          <div class="strategies" aria-label="Estrategias de colocación">
+            <div id="strategy-quick" class="strategy-quick"></div>
+            <p id="strategy-status" class="strategy-status" role="status" hidden></p>
+            <button type="button" id="strategies-toggle" aria-expanded="false" aria-controls="strategies-panel" title="Guarda hasta tres distribuciones de tus torres y cámbiales el nombre">Guardar o editar estrategias</button>
+            <div id="strategies-panel" class="strategies-panel" hidden></div>
+          </div>
+          <p id="mordor-status" class="mordor-status" role="status" hidden></p>
           <p id="best-score" hidden></p>
           <p id="level-tip" class="hint" hidden></p>
         </div>
@@ -167,6 +191,7 @@
         <div class="guide-tabs" role="tablist">
           <button type="button" role="tab" data-guide-tab="enemies" aria-selected="true">Enemigos</button>
           <button type="button" role="tab" data-guide-tab="towers" aria-selected="false">Torres</button>
+          <button type="button" role="tab" data-guide-tab="blessings" aria-selected="false">Bendiciones</button>
         </div>
         <button type="button" class="guide-close" aria-label="Cerrar guía">✕</button>
       </header>

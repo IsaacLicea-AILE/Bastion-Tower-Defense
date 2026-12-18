@@ -25,7 +25,7 @@ function verifyEndless() {
     update(1 / 60);
     return [paused, resumed, pierces, state.health];
   })()`);
-  assert.deepEqual(Array.from(checks), [true, true, true, 3]);
+  assert.deepEqual(Array.from(checks), [true, true, true, 2]); // 5 de integridad − 3 del jefe.
   return "ok";
 }
 

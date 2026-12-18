@@ -1,5 +1,47 @@
 # Cambios
 
+## Las estrategias ya no se bloquean con torres nuevas
+
+- Antes, si construías torres después de guardar una estrategia y ocupaban casillas que esa estrategia necesitaba, al aplicarla el cambio se cancelaba («destino bloqueado») hasta que la actualizaras. Era el caso típico: guardar «Terrestre», comprar arpones, guardar «Aérea» y no poder volver a «Terrestre».
+- Ahora **las torres que la estrategia no conoce se apartan solas**: pasan a la primera casilla libre de la reserva (o, con la reserva llena, a una casilla libre del tablero) y el cambio se hace completo. El mensaje dice cuántas se apartaron.
+- Las torres nuevas que no estorban siguen quedándose donde están. No hace falta actualizar las estrategias anteriores al comprar torres.
+
+## Reserva de torres
+
+- Bajo el mapa hay una **Reserva** de 8 casillas. Las torres guardadas ahí no disparan, pero conservan nivel, especialización, apuntado e inversión, y se pueden mejorar o vender desde su menú.
+- Sirve para tener más torres de las que caben: por ejemplo, cinco arpones para las oleadas aéreas que en la distribución terrestre esperan fuera del mapa mientras cinco calderos ocupan su sitio.
+- **Las estrategias guardan también la reserva:** al aplicar una, las torres entran y salen del tablero a la vez y gratis, con el tablero lleno incluido.
+- A mano: arrastra una torre a una casilla libre de la reserva, o sobre otra torre para intercambiarlas; con una torre elegida en la tienda, pulsa una casilla libre de la reserva para construirla ahí directamente.
+- Las torres de la reserva cuentan para el precio de la siguiente copia de su tipo y para el coste del nivel 4. El aviso previo a la oleada dice cuántas de las torres que recomienda tienes en la reserva.
+- Solo se puede usar entre oleadas y se guarda con la partida de cada mapa; las partidas anteriores abren con la reserva vacía.
+
+## Tres estrategias, bendiciones reforzadas y Torre de Mordor
+
+- **Estrategias: ahora son tres** y sus botones están siempre a la vista debajo de la vista previa de la oleada: «1 · Terrestre», «2 · Aérea» y «3 · Jefes» (nombres editables). Pulsar uno aplica esa distribución; guardar, actualizar y renombrar se hacen aparte, en «Guardar o editar estrategias». Un espacio vacío no se guarda solo al pulsarlo. Las partidas con dos estrategias las conservan y ganan un tercer espacio vacío.
+- **Bendiciones del Rey más potentes:** catapultas +30 % de daño (antes +15 %), todas las torres +10 % de daño (antes +6 %, y ahora también sube la quemadura), +8 % de ataques por segundo (antes −4 % de intervalo), +30 % de oro por baja (antes +20 %), campanarios +0,5 de alcance (antes +0,4) y +3 de integridad (antes +2).
+- **Topes para partidas largas:** el oro cuenta hasta 5 veces (+150 %), la cadencia hasta 6 (+48 %) y el alcance de campanarios hasta 4 (+2). Al llegar al tope la tarjeta se desactiva.
+- Los valores de las bendiciones salen de una sola tabla: la pantalla de elección, la nueva pestaña **Bendiciones** de la guía y el efecto real no pueden decir cosas distintas.
+- **Torre de Mordor:** desde la preparación de la oleada 55 y cada 5 oleadas eliges un poder temporal que dura 5 oleadas: **Furia** (+15 % de daño, quemadura incluida), **Cadencia** (+15 % de ataques por segundo) o **Riqueza** (+50 % de oro por baja). Cada uno solo puede usarse una vez por ciclo de tres elecciones; las usadas se ven marcadas «Usada en este ciclo». El panel muestra el poder activo y hasta qué oleada dura, y se conserva al recargar o reintentar.
+- Detalle, tabla de antes y después y mediciones en `docs/BALANCE.md`.
+
+## Estrategias: dos distribuciones de torres con un clic
+
+- Botón **Estrategias** bajo «Enviar siguiente oleada». Al abrirlo hay dos espacios: **Guardar distribución actual** recuerda en qué casilla está cada torre. Una vez guardadas, sus nombres (por ejemplo «1 · Antiaérea» y «2 · Terrestre») quedan como botones: pulsar uno recoloca todas las torres implicadas a la vez y gratis, igual que al arrastrarlas, también con el tablero lleno.
+- Se guarda **qué torre** va en cada casilla, no el tipo: si mejoras o especializas una torre o le cambias el apuntado después de guardar, esa misma torre ocupa su sitio en las dos distribuciones tal como esté ahora.
+- **Renombrar** y **Actualizar** (con confirmación) son acciones aparte dentro del panel. Si mueves una torre a mano aparece «Distribución modificada» y las dos estrategias se conservan hasta que actualices una.
+- Las torres vendidas se omiten y las construidas después se quedan donde están. Si una torre nueva ocupa un destino, no se mueve nada: la casilla se señala en rojo y el aviso dice cuál es.
+- Solo se pueden guardar y aplicar entre oleadas. Se guardan con la partida de cada mapa; las partidas anteriores abren con los dos espacios vacíos.
+- Escribir en un campo de texto ya no dispara los atajos del juego (teclas 1–8, F).
+
+## Arietes y jefes reequilibrados
+
+- **Los jefes quitan 3 de integridad** si alcanzan el portón (antes 2). El aviso previo a la oleada lo dice, nombra al jefe y explica cómo prepararse; la guía (tecla G) también.
+- **Los jefes llegan a amenazar el portón.** Su vida crece ahora al ritmo de la tropa (antes en línea recta: caían a mitad de camino desde la oleada 10), el dragón joven pasa de 880 a 1900 de vida base y el empuje del cañón solo mueve la mitad al gigante y al Señor de la Guerra.
+- **Dragón joven: batida.** Al 40 % del vuelo se queda casi quieto batiendo las alas 1,5 s (anillo azul y tres aletazos) y después vuela al doble de velocidad 2 s. Los arpones rinden si cubren ese punto.
+- **Gigante: embestida.** A mitad de camino se afianza 1,5 s (anillo de polvo y dos pisotones) y después avanza 4 s sin que lo frenen campanas ni cañones.
+- **Arietes más llevaderos:** vida 620 → 540, armadura 35 % → 25 % y como máximo 6 por oleada (antes 10). Siguen siendo lentos, inmunes al empuje y a la lentitud, y quitan 1.
+- Mediciones, tabla de valores y casos concretos en `docs/BALANCE.md`, sección «Arietes y jefes».
+
 ## El Señor de la Guerra alza el estandarte
 
 - El jefe ya no acelera a quien tenga cerca todo el tiempo. Ahora, unos 4 s después de entrar y luego cada 8 s, **se detiene y alza el estandarte** durante 1,6 s: un anillo dorado marca su alcance y otro se cierra sobre él como cuenta atrás, con un toque de cuerno. Al terminar, **la escolta que esté dentro del anillo carga un 60 % más rápido durante 4 s** (brillo dorado y galones de velocidad).
