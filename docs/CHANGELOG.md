@@ -1,5 +1,18 @@
 # Cambios
 
+## Efectos sin «sonido de liga» y segundo estilo de música
+
+- Los disparos, impactos y voces de enemigos ya no usan tonos que bajan de afinación (sonaban a elástico): ahora son chasquidos, golpes y silbidos hechos con ruido filtrado.
+- **Dos estilos de música**, que se cambian con el botón «Música»: **balada** (nueva, por defecto: compás de 3/4, arpa, salterio a octavas y coro suave) y **trovador** (la anterior: laúd, flauta y cuerdas). La tercera pulsación la apaga. La elección se recuerda.
+
+## Música y sonidos mejorados
+
+- **Música:** el laúd ahora suena a cuerda pulsada de verdad (síntesis Karplus-Strong), con bajo en el primer tiempo y arpegios que varían. Se suman cuerdas suaves que sostienen el acorde, la flauta entra con soplo y toca frases de pregunta y respuesta que terminan en notas del acorde, y en combate hay pandero además del tambor. Reverberación de sala de piedra más natural e instrumentos repartidos en estéreo.
+- **Armas:** cada disparo tiene varias capas y cambia un poco de tono cada vez, para que no suene repetido.
+- **Impactos:** cada proyectil suena al llegar, del lado donde está el enemigo: golpe seco de flecha, choque de piedra con escombros, virote contra metal, explosión de cañón, cristal roto y llamarada del caldero, gran impacto del trabuquete y choque metálico del arpón.
+- **Enemigos:** cada tipo tiene su sonido al caer (quejido, aullido de lobo, relincho, graznido, madera que se parte en el ariete, petardo del zapador…). Los jefes anuncian su llegada: rugido del dragón, pisadas del gigante y cuerno de guerra del señor de la guerra. Si la oleada trae muchos lobos, se oye un aullido al empezar.
+- Sonidos nuevos para enemigos que alcanzan el portón (golpe y campana de alarma) y para la derrota.
+
 ## Tres mapas e intercambio de torres
 
 - **Tres mapas a elegir** al abrir el juego, con miniatura, dificultad, récord y aviso de partida guardada:

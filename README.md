@@ -35,7 +35,8 @@ Solo es necesario si tu navegador restringe los archivos locales:
 | **Velocidad** o `F` | Cambia entre ×1, ×2 y ×3. |
 | **📖 Guía** o `G` | Qué hace cada enemigo y qué torres conviene usar contra él. |
 | **Ira del Rey** | Desde la oleada 20, una vez por oleada: aniquila a los enemigos con la mitad de vida o menos y quita la mitad de la vida al resto, jefes incluidos. Cuesta 200 de oro en la 20 y un 4 % más en cada oleada. |
-| **Volumen**, **Silenciar**, **Música** | Ajustan el sonido. Se recuerdan entre partidas. |
+| **Volumen**, **Silenciar** | Ajustan el sonido. Se recuerdan entre partidas. |
+| **Música** | Cambia el estilo de la música: balada, trovador o sin música. |
 | **Efectos** | Alterna entre efectos completos y reducidos si el juego va lento. |
 | `F3` | Muestra u oculta los FPS. |
 

@@ -776,6 +776,7 @@ ui.start.addEventListener("click", () => {
   selectedTower = null;
   gameAudio.unlock();
   gameAudio.play("wave");
+  if (state.currentWave.spawns.filter(spawn => spawn.enemy === "wolf").length >= 6) gameAudio.play("howl");
   state.phase = "running";
   for (const tower of state.towers.values()) tower.cooldown = 0;
   ui.message.textContent = "Puedes seguir construyendo durante la oleada.";
@@ -896,7 +897,7 @@ function update(seconds) {
     const route = ENEMIES[enemy].flying ? level.routes[path].flight : level.routes[path];
     state.enemies.push({ type: enemy, route, ...positionAt(route, 0), distance: 0, health, maxHealth,
       ...(state.wrath ? { healCap: health } : {}) });
-    if (ENEMIES[enemy].boss) gameAudio.play("boss");
+    if (ENEMIES[enemy].boss) gameAudio.play("boss", { enemy });
     state.spawned++;
   }
 
@@ -984,12 +985,12 @@ function update(seconds) {
       Object.assign(target, positionAt(target.route, target.distance));
     }
     fx.shot(tower, target, stats, hits);
-    gameAudio.play("shot", { type: tower.type, x: tower.x });
+    gameAudio.play("shot", { type: tower.type, x: tower.x, tx: target.x, speed: speedMultiplier });
   }
   const defeated = state.enemies.filter(enemy => enemy.health <= 0);
   for (const enemy of defeated) {
     fx.death(enemy, ENEMIES[enemy.type].color);
-    gameAudio.play(ENEMIES[enemy.type].boss ? "bossDown" : "death", { x: enemy.x });
+    gameAudio.play(ENEMIES[enemy.type].boss ? "bossDown" : "death", { enemy: enemy.type, x: enemy.x });
     state.gold += Math.round(ENEMIES[enemy.type].reward * (level.rewardScale ?? 1) * (1 + state.blessings.gold * BLESSING.gold) * lateGold());
     if (ENEMIES[enemy.type].disable) {
       let closest, best = Infinity;
